@@ -1,11 +1,12 @@
-﻿using Microsoft.AspNetCore.Identity;
+﻿//using EventTicketing.Domain.Entities; // у нас пока нет полноценных сущностей, но оставим для будущего
+using EventTicketing.Domain.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using EventTicketing.Domain.Entities; // у нас пока нет полноценных сущностей, но оставим для будущего
 
 namespace EventTicketing.Infrastructure.Persistence
 {
-    public class AppDbContext : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>
+    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
     {
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
