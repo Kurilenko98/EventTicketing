@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Элементы решения/">
+    <File Path="Dockerfile" />
+  </Folder>
   <Project Path="EventTicketing.Application/EventTicketing.Application.csproj" />
   <Project Path="EventTicketing.Domain/EventTicketing.Domain.csproj" />
   <Project Path="EventTicketing.Infrastructure/EventTicketing.Infrastructure.csproj" />

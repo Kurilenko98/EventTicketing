@@ -1,25 +1,24 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using EventTicketing.Infrastructure.Persistence;
-//using EventTicketing.Domain.Entities; // Мы ещё не создали сущность Event, пока заглушка
+using EventTicketing.Application.Common.Interfaces;
+// using EventTicketing.Infrastructure.Persistence; // больше не нужен
 
 namespace EventTicketing.Presentation.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize] // Все методы требуют аутентификации
+    [Authorize]
     public class EventsController : ControllerBase
     {
-        private readonly AppDbContext _context;
+        private readonly IApplicationDbContext _context;
 
-        public EventsController(AppDbContext context)
+        public EventsController(IApplicationDbContext context)
         {
             _context = context;
         }
 
         [HttpGet]
-        [AllowAnonymous] // Список мероприятий может видеть любой
+        [AllowAnonymous]
         public async Task<IActionResult> GetEvents()
         {
             // Заглушка: пока вернём пустой список
@@ -35,7 +34,7 @@ namespace EventTicketing.Presentation.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "Admin,Organizer")] // Только админ и организатор могут создавать
+        [Authorize(Roles = "Admin,Organizer")]
         public async Task<IActionResult> CreateEvent([FromBody] object eventDto)
         {
             // Заглушка

@@ -1,4 +1,5 @@
 ﻿//using EventTicketing.Domain.Entities; // у нас пока нет полноценных сущностей, но оставим для будущего
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -6,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Infrastructure.Persistence
 {
-    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
+    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
     {
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {

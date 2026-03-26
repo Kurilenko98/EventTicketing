@@ -1,10 +1,11 @@
-﻿using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
-using System.Text;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using EventTicketing.Application.Common.Interfaces;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 
 namespace EventTicketing.Infrastructure.Auth
 {
@@ -17,7 +18,7 @@ namespace EventTicketing.Infrastructure.Auth
             _jwtSettings = jwtSettings.Value;
         }
 
-        public string GenerateToken(IdentityUser<Guid> user, IList<string> roles)
+        public string GenerateToken(ApplicationUser user, IList<string> roles)
         {
             var claims = new List<Claim>
             {
@@ -27,7 +28,7 @@ namespace EventTicketing.Infrastructure.Auth
             };
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
-            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.SecretKey));
+            var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
             var token = new JwtSecurityToken(
@@ -41,11 +42,5 @@ namespace EventTicketing.Infrastructure.Auth
         }
     }
 
-    public class JwtSettings
-    {
-        public string SecretKey { get; set; }
-        public string Issuer { get; set; }
-        public string Audience { get; set; }
-        public int ExpirationMinutes { get; set; }
-    }
+    
 }

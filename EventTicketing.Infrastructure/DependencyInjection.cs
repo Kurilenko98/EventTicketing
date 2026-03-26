@@ -1,12 +1,14 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Identity;
+using EventTicketing.Infrastructure.Auth;
+using EventTicketing.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using EventTicketing.Domain.Identity;
-using EventTicketing.Infrastructure.Persistence;
 
 namespace EventTicketing.Infrastructure
 {
@@ -48,6 +50,11 @@ namespace EventTicketing.Infrastructure
                         ClockSkew = TimeSpan.Zero
                     };
                 });
+            services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+            services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+            services.AddHostedService<DbInitializer>();
+            services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+
 
             return services;
         }

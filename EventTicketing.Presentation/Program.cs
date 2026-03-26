@@ -69,49 +69,4 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Автоматическое применение миграций при запуске (опционально)
-using (var scope = app.Services.CreateScope())
-{
-    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    try
-    {
-        dbContext.Database.Migrate();
-        Console.WriteLine("Миграции применены успешно.");
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine($"Ошибка при применении миграций: {ex.Message}");
-        // В development можно не прерывать запуск, но для портфолио логируем
-    }
-    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-
-    // Создаём роли
-    string[] roles = { "Admin", "Organizer", "Customer" };
-    foreach (var role in roles)
-    {
-        if (!await roleManager.RoleExistsAsync(role))
-            await roleManager.CreateAsync(new IdentityRole<Guid>(role));
-    }
-
-    // Создаём администратора, если нет
-    var adminEmail = "admin@example.com";
-    var adminUser = await userManager.FindByEmailAsync(adminEmail);
-    if (adminUser == null)
-    {
-        adminUser = new ApplicationUser
-        {
-            UserName = adminEmail,
-            Email = adminEmail,
-            FullName = "Administrator",
-            CreatedAt = DateTime.UtcNow
-        };
-        var result = await userManager.CreateAsync(adminUser, "Admin123!");
-        if (result.Succeeded)
-        {
-            await userManager.AddToRoleAsync(adminUser, "Admin");
-        }
-    }
-}
-
 app.Run();
