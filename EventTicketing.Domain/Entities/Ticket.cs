@@ -1,0 +1,28 @@
+﻿using System;
+using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
+
+namespace EventTicketing.Domain.Entities
+{
+    public class Ticket
+    {
+        public Guid Id { get; private set; }
+        public string TicketNumber { get; private set; }   // уникальный номер
+        public Guid BookingId { get; private set; }
+        public Booking Booking { get; private set; }
+        public Guid TicketTypeId { get; private set; }
+        public TicketType TicketType { get; private set; }
+        public TicketStatus Status { get; private set; }
+
+        public Ticket(string ticketNumber, Guid bookingId, Guid ticketTypeId)
+        {
+            Id = Guid.NewGuid();
+            TicketNumber = ticketNumber;
+            BookingId = bookingId;
+            TicketTypeId = ticketTypeId;
+            Status = TicketStatus.Active;
+        }
+
+        private Ticket() { }
+    }
+}

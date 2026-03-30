@@ -1,12 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\EventTicketing.Domain\EventTicketing.Domain.csproj" />
-    <ProjectReference Include="..\EventTicketing.Application\EventTicketing.Application.csproj" />
+    <Compile Remove="Новая папка\**" />
+    <EmbeddedResource Remove="Новая папка\**" />
+    <None Remove="Новая папка\**" />
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Новая папка\" />
+    <ProjectReference Include="..\EventTicketing.Domain\EventTicketing.Domain.csproj" />
+    <ProjectReference Include="..\EventTicketing.Application\EventTicketing.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
