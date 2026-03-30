@@ -30,5 +30,24 @@ namespace EventTicketing.Domain.Entities
         }
 
         private TicketType() { }
+
+        public bool TryReserve(int quantity)
+        {
+            if (quantity <= 0)
+                throw new ArgumentException("Quantity must be positive.");
+            if (Remaining < quantity)
+                return false;
+            Remaining -= quantity;
+            return true;
+        }
+
+        public void Release(int quantity)
+        {
+            if (quantity <= 0)
+                throw new ArgumentException("Quantity must be positive.");
+            if (Remaining + quantity > Quantity)
+                throw new InvalidOperationException("Cannot release more than originally available.");
+            Remaining += quantity;
+        }
     }
 }

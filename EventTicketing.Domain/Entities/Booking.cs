@@ -24,6 +24,69 @@ namespace EventTicketing.Domain.Entities
 
         // Методы будут добавлены позже (Confirm, Cancel)
         private Booking() { }
+
+        public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
+
+        public void AddItem(Guid ticketTypeId, int quantity)
+        {
+            if (quantity <= 0)
+                throw new ArgumentException("Quantity must be positive.");
+            Items.Add(new BookingItem(ticketTypeId, quantity));
+        }
+
+        public void Confirm()
+        {
+            if (Status != BookingStatus.Pending)
+                throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
+            if (ExpiresAt < DateTime.UtcNow)
+                throw new InvalidOperationException("Booking has expired.");
+
+            Status = BookingStatus.Confirmed;
+            GenerateTickets();
+        }
+
+        public void Cancel()
+        {
+            if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
+                throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
+
+            // Возвращаем места
+            foreach (var item in Items)
+            {
+                item.TicketType.Release(item.Quantity);
+            }
+
+            Status = BookingStatus.Cancelled;
+        }
+
+        public void Expire()
+        {
+            if (Status != BookingStatus.Pending)
+                throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
+
+            foreach (var item in Items)
+            {
+                item.TicketType.Release(item.Quantity);
+            }
+
+            Status = BookingStatus.Expired;
+        }
+
+        private void GenerateTickets()
+        {
+            foreach (var item in Items)
+            {
+                for (int i = 0; i < item.Quantity; i++)
+                {
+                    var ticket = new Ticket(
+                        ticketNumber: Guid.NewGuid().ToString("N"),
+                        bookingId: Id,
+                        ticketTypeId: item.TicketTypeId
+                    );
+                    Tickets.Add(ticket);
+                }
+            }
+        }
     }
 
     public class BookingItem
@@ -43,5 +106,7 @@ namespace EventTicketing.Domain.Entities
         }
 
         private BookingItem() { }
+
+
     }
 }
