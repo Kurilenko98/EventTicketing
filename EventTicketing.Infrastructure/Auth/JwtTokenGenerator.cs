@@ -20,6 +20,7 @@ namespace EventTicketing.Infrastructure.Auth
 
         public string GenerateToken(ApplicationUser user, IList<string> roles)
         {
+
             var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),

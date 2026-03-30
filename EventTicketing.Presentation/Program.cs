@@ -3,6 +3,7 @@ using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Presentation.Middleware;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Identity;
@@ -69,7 +70,8 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 });
-// Подключение инфраструктуры (DbContext и другие зависимости)
+
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddApplication();
@@ -84,6 +86,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 app.UseSerilogRequestLogging();
+
+app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 
 app.UseHttpsRedirection();
 app.UseCors("AllowAll");
