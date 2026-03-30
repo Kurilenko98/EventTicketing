@@ -1,0 +1,12 @@
+﻿using FluentValidation;
+
+namespace EventTicketing.Application.Features.Bookings.Commands
+{
+    public class CancelBookingCommandValidator : AbstractValidator<CancelBookingCommand>
+    {
+        public CancelBookingCommandValidator()
+        {
+            RuleFor(x => x.BookingId).NotEmpty();
+        }
+    }
+}

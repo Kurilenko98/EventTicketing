@@ -8,4 +8,5 @@
   <Project Path="EventTicketing.Domain/EventTicketing.Domain.csproj" />
   <Project Path="EventTicketing.Infrastructure/EventTicketing.Infrastructure.csproj" />
   <Project Path="EventTicketing.Presentation/EventTicketing.Presentation.csproj" />
+  <Project Path="tests/EventTicketing.UnitTests/EventTicketing.UnitTests.csproj" />
 </Solution>

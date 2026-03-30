@@ -1,3 +1,4 @@
+using EventTicketing.Application;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.Persistence;
@@ -63,6 +64,7 @@ builder.Services.AddSwaggerGen(c =>
 // Подключение инфраструктуры (DbContext и другие зависимости)
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddApplication();
 
 
 var app = builder.Build();
