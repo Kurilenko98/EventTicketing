@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure.Auth;
+using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -54,6 +55,7 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
             services.AddHostedService<DbInitializer>();
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
+            services.AddScoped<BookingExpiryJob>();
 
 
             return services;

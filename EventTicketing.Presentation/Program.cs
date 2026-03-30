@@ -1,7 +1,10 @@
 using EventTicketing.Application;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure;
+using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -20,6 +23,11 @@ builder.Host.UseSerilog((context, config) =>
 
 // Добавление сервисов
 builder.Services.AddControllers();
+
+builder.Services.AddHangfire(config =>
+    config.UsePostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHangfireServer();
+
 
 builder.Services.AddCors(options =>
 {
@@ -83,6 +91,11 @@ app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.UseHangfireDashboard("/hangfire"); // доступен по /hangfire
+// Recurring job для освобождения мест каждую минуту
+RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
+    job => job.ProcessExpiredBookingsAsync(),
+    Cron.Minutely);
 app.MapControllers();
 
 app.Run();
