@@ -17,7 +17,7 @@ namespace EventTicketing.Domain.Entities
         public byte[] RowVersion { get; private set; }
 
         // Навигационное свойство
-        public ICollection<Booking> Bookings { get; private set; } = new List<Booking>();
+        public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
 
         public TicketType(string name, decimal price, int quantity, Guid eventId)
         {
