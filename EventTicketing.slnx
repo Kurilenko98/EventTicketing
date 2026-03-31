@@ -1,4 +1,8 @@
 <Solution>
+  <Folder Name="/tests/">
+    <Project Path="tests/EventTicketing.Application.UnitTests/EventTicketing.Application.UnitTests.csproj" />
+    <Project Path="tests/EventTicketing.Domain.UnitTests/EventTicketing.Domain.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/Элементы решения/">
     <File Path="docker-compose.override.yml" />
     <File Path="docker-compose.yml" />
@@ -8,5 +12,4 @@
   <Project Path="EventTicketing.Domain/EventTicketing.Domain.csproj" />
   <Project Path="EventTicketing.Infrastructure/EventTicketing.Infrastructure.csproj" />
   <Project Path="EventTicketing.Presentation/EventTicketing.Presentation.csproj" />
-  <Project Path="tests/EventTicketing.UnitTests/EventTicketing.UnitTests.csproj" />
 </Solution>
