@@ -114,9 +114,6 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.Property<Guid>("BookingId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("BookingId1")
-                        .HasColumnType("uuid");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
@@ -132,8 +129,6 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("BookingId");
-
-                    b.HasIndex("BookingId1");
 
                     b.HasIndex("TicketTypeId");
 
@@ -400,14 +395,10 @@ namespace EventTicketing.Infrastructure.Migrations
             modelBuilder.Entity("EventTicketing.Domain.Entities.Ticket", b =>
                 {
                     b.HasOne("EventTicketing.Domain.Entities.Booking", "Booking")
-                        .WithMany()
-                        .HasForeignKey("BookingId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("EventTicketing.Domain.Entities.Booking", null)
                         .WithMany("Tickets")
-                        .HasForeignKey("BookingId1");
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.HasOne("EventTicketing.Domain.Entities.TicketType", "TicketType")
                         .WithMany()

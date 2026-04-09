@@ -25,6 +25,7 @@ namespace EventTicketing.Infrastructure.Persistence
             base.OnModelCreating(builder);
 
             // Конфигурация Event
+            // Event
             builder.Entity<Event>(entity =>
             {
                 entity.HasKey(e => e.Id);
@@ -37,7 +38,7 @@ namespace EventTicketing.Infrastructure.Persistence
                       .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // Конфигурация TicketType (исправлено)
+            // TicketType
             builder.Entity<TicketType>(entity =>
             {
                 entity.HasKey(tt => tt.Id);
@@ -53,7 +54,7 @@ namespace EventTicketing.Infrastructure.Persistence
                       .OnDelete(DeleteBehavior.Restrict);
             });
 
-            // Конфигурация Booking
+            // Booking
             builder.Entity<Booking>(entity =>
             {
                 entity.HasKey(b => b.Id);
@@ -66,29 +67,27 @@ namespace EventTicketing.Infrastructure.Persistence
                       .WithOne(bi => bi.Booking)
                       .HasForeignKey(bi => bi.BookingId)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                // Явная связь с Tickets
+                entity.HasMany(b => b.Tickets)
+                      .WithOne(t => t.Booking)
+                      .HasForeignKey(t => t.BookingId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
-            // Конфигурация BookingItem
+            // BookingItem
             builder.Entity<BookingItem>(entity =>
             {
                 entity.HasKey(bi => bi.Id);
                 entity.Property(bi => bi.Quantity).IsRequired();
-
-                // Связь с TicketType уже настроена выше через HasMany
-                // Здесь можно дополнительно указать уникальность, если нужно
             });
 
-            // Конфигурация Ticket
+            // Ticket
             builder.Entity<Ticket>(entity =>
             {
                 entity.HasKey(t => t.Id);
                 entity.Property(t => t.TicketNumber).IsRequired().HasMaxLength(100);
                 entity.Property(t => t.Status).HasConversion<string>();
-
-                entity.HasOne(t => t.Booking)
-                      .WithMany()
-                      .HasForeignKey(t => t.BookingId)
-                      .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(t => t.TicketType)
                       .WithMany()
