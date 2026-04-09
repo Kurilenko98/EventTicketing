@@ -1,34 +1,39 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Resilience;
 using EventTicketing.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Polly;
 
-namespace EventTicketing.Application.Features.Bookings.Commands
+namespace EventTicketing.Application.Features.Bookings.Commands;
+
+public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand, Unit>
 {
-    public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand, Unit>
+    private readonly IApplicationDbContext _context;
+    private readonly IAsyncPolicy _retryPolicy;
+
+    public CancelBookingCommandHandler(IApplicationDbContext context)
     {
-        private readonly IApplicationDbContext _context;
+        _context = context;
+        _retryPolicy = Policies.RetryOnConcurrency;
+    }
 
-        public CancelBookingCommandHandler(IApplicationDbContext context)
-        {
-            _context = context;
-        }
-
-        public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
+    public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
+    {
+        await _retryPolicy.ExecuteAsync(async (ct) =>
         {
             var booking = await _context.Set<Booking>()
                 .Include(b => b.Items)
                     .ThenInclude(i => i.TicketType)
-                .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
+                .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
 
             if (booking == null)
                 throw new Exception("Booking not found");
 
             booking.Cancel();
+            await _context.SaveChangesAsync(ct);
+        }, cancellationToken);
 
-            await _context.SaveChangesAsync(cancellationToken);
-
-            return Unit.Value;
-        }
+        return Unit.Value;
     }
 }
