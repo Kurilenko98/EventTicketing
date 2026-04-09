@@ -59,8 +59,22 @@ namespace EventTicketing.Presentation.Controllers
         }
 
         [HttpGet("user/{userId}")]
+        [HttpGet("user/{userId}")]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
+            var currentUserId = GetCurrentUserId();
+            var isAdminOrOrganizer = User.IsInRole("Admin") || User.IsInRole("Organizer");
+
+            if (currentUserId != userId && !isAdminOrOrganizer)
+                return Forbid();
+
+            var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
+            return Ok(bookings);
+        }
+        [HttpGet]
+        public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
+        {
+            var userId = GetCurrentUserId();
             var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
             return Ok(bookings);
         }
