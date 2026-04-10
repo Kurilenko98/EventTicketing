@@ -1,60 +1,63 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EventTicketing.Application.Common.Interfaces;
-// using EventTicketing.Infrastructure.Persistence; // больше не нужен
+using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Application.Features.Events.Commands;
+using EventTicketing.Application.Common.Models;
 
-namespace EventTicketing.Presentation.Controllers
+namespace EventTicketing.Presentation.Controllers;
+
+[Route("api/[controller]")]
+[ApiController]
+[Authorize]
+public class EventsController : ControllerBase
 {
-    [Route("api/[controller]")]
-    [ApiController]
-    [Authorize]
-    public class EventsController : ControllerBase
+    private readonly IMediator _mediator;
+
+    public EventsController(IMediator mediator)
     {
-        private readonly IApplicationDbContext _context;
+        _mediator = mediator;
+    }
 
-        public EventsController(IApplicationDbContext context)
-        {
-            _context = context;
-        }
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<ActionResult<PaginatedList<EventDto>>> GetEvents([FromQuery] GetEventsQuery query)
+    {
+        var result = await _mediator.Send(query);
+        return Ok(result);
+    }
 
-        [HttpGet]
-        [AllowAnonymous]
-        public async Task<IActionResult> GetEvents()
-        {
-            // Заглушка: пока вернём пустой список
-            return Ok(new List<object>());
-        }
+    [HttpGet("{id}")]
+    [AllowAnonymous]
+    public async Task<ActionResult<EventDetailDto>> GetEvent(Guid id)
+    {
+        var result = await _mediator.Send(new GetEventByIdQuery(id));
+        return Ok(result);
+    }
 
-        [HttpGet("{id}")]
-        [AllowAnonymous]
-        public async Task<IActionResult> GetEvent(Guid id)
-        {
-            // Заглушка
-            return NotFound();
-        }
+    [HttpPost]
+    [Authorize(Roles = "Admin,Organizer")]
+    public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventCommand command)
+    {
+        var id = await _mediator.Send(command);
+        return CreatedAtAction(nameof(GetEvent), new { id }, id);
+    }
 
-        [HttpPost]
-        [Authorize(Roles = "Admin,Organizer")]
-        public async Task<IActionResult> CreateEvent([FromBody] object eventDto)
-        {
-            // Заглушка
-            return Ok();
-        }
+    [HttpPut("{id}")]
+    [Authorize(Roles = "Admin,Organizer")]
+    public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventCommand command)
+    {
+        if (id != command.Id)
+            return BadRequest("ID mismatch");
+        await _mediator.Send(command);
+        return NoContent();
+    }
 
-        [HttpPut("{id}")]
-        [Authorize(Roles = "Admin,Organizer")]
-        public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] object eventDto)
-        {
-            // Заглушка
-            return NoContent();
-        }
-
-        [HttpDelete("{id}")]
-        [Authorize(Roles = "Admin,Organizer")]
-        public async Task<IActionResult> DeleteEvent(Guid id)
-        {
-            // Заглушка
-            return NoContent();
-        }
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "Admin,Organizer")]
+    public async Task<IActionResult> DeleteEvent(Guid id)
+    {
+        await _mediator.Send(new DeleteEventCommand(id));
+        return NoContent();
     }
 }

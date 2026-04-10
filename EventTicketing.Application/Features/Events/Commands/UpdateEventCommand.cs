@@ -1,0 +1,14 @@
+﻿using MediatR;
+
+namespace EventTicketing.Application.Features.Events.Commands;
+
+public record UpdateEventCommand(
+    Guid Id,
+    string Title,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    string Location,
+    List<TicketTypeUpdateInput> TicketTypes) : IRequest;
+
+public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity);
