@@ -36,5 +36,19 @@ namespace EventTicketing.Domain.Entities
 
         // Пустой конструктор для EF Core (private)
         private Event() { }
+        public void UpdateDetails(string title, string description, DateTime startDate, DateTime endDate, string location)
+        {
+            // Простейшая валидация (можно расширить)
+            if (string.IsNullOrWhiteSpace(title))
+                throw new ArgumentException("Title cannot be empty", nameof(title));
+            if (startDate >= endDate)
+                throw new ArgumentException("End date must be after start date", nameof(endDate));
+
+            Title = title;
+            Description = description;
+            StartDate = startDate;
+            EndDate = endDate;
+            Location = location;
+        }
     }
 }
