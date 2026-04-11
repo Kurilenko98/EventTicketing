@@ -29,6 +29,8 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
             if (booking == null)
                 throw new Exception("Booking not found");
+            if (booking.UserId != request.UserId)
+                throw new UnauthorizedAccessException("You are not the owner of this booking.");
 
             booking.Confirm();
             await _context.SaveChangesAsync(ct);

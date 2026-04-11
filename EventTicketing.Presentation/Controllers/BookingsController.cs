@@ -38,9 +38,11 @@ namespace EventTicketing.Presentation.Controllers
         }
 
         [HttpPost("{id}/confirm")]
+        [HttpPost("{id}/confirm")]
         public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id)
         {
-            var result = await _mediator.Send(new ConfirmBookingCommand(id));
+            var userId = GetCurrentUserId();
+            var result = await _mediator.Send(new ConfirmBookingCommand(id, userId));
             return Ok(result);
         }
 

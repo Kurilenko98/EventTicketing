@@ -46,7 +46,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             _context.Bookings.Add(booking);
             await _context.SaveChangesAsync();
 
-            var command = new ConfirmBookingCommand(booking.Id);
+            var command = new ConfirmBookingCommand(booking.Id, booking.UserId);
 
             // Act
             var result = await _handler.Handle(command, CancellationToken.None);
@@ -67,7 +67,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
         public async Task Handle_BookingNotFound_ShouldThrowException()
         {
             // Arrange
-            var command = new ConfirmBookingCommand(Guid.NewGuid());
+            var command = new ConfirmBookingCommand(Guid.NewGuid(), Guid.NewGuid());
 
             // Act & Assert
             await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
