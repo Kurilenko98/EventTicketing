@@ -38,7 +38,6 @@ namespace EventTicketing.Presentation.Controllers
         }
 
         [HttpPost("{id}/confirm")]
-        [HttpPost("{id}/confirm")]
         public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id)
         {
             var userId = GetCurrentUserId();
@@ -59,8 +58,14 @@ namespace EventTicketing.Presentation.Controllers
             var booking = await _mediator.Send(new GetBookingByIdQuery(id));
             return Ok(booking);
         }
+        [HttpGet]
+        public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
+        {
+            var userId = GetCurrentUserId();
+            var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
+            return Ok(bookings);
+        }
 
-        [HttpGet("user/{userId}")]
         [HttpGet("user/{userId}")]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
@@ -73,13 +78,7 @@ namespace EventTicketing.Presentation.Controllers
             var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
             return Ok(bookings);
         }
-        [HttpGet]
-        public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
-        {
-            var userId = GetCurrentUserId();
-            var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
-            return Ok(bookings);
-        }
+
     }
 
     public record CreateBookingRequest(Guid EventId, Guid TicketTypeId, int Quantity);
