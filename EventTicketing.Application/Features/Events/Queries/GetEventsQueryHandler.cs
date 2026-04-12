@@ -3,20 +3,31 @@ using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using EventTicketing.Application.Common.Constants;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
 public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICacheService _cacheService;
 
-    public GetEventsQueryHandler(IApplicationDbContext context)
+    public GetEventsQueryHandler(IApplicationDbContext context, ICacheService cacheService)
     {
         _context = context;
+        _cacheService = cacheService;
     }
 
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
     {
+        // Формируем ключ кэша на основе параметров запроса
+        var cacheKey = $"{CacheConstants.EventsListKeyPrefix}:{request.PageNumber}:{request.PageSize}:{request.SearchTerm ?? "null"}:{request.FromDate?.ToString("yyyyMMdd") ?? "null"}:{request.ToDate?.ToString("yyyyMMdd") ?? "null"}:{request.Location ?? "null"}";
+
+        // Проверяем кэш
+        var cached = await _cacheService.GetAsync<PaginatedList<EventDto>>(cacheKey, cancellationToken);
+        if (cached != null)
+            return cached;
+
         var query = _context.Set<Event>()
             .Include(e => e.TicketTypes)
             .AsNoTracking()
@@ -40,7 +51,6 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
             query = query.Where(e => e.Location.ToLower().Contains(location));
         }
 
-
         query = query.OrderBy(e => e.StartDate);
 
         var projectedQuery = query.Select(e => new EventDto(
@@ -53,6 +63,11 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
             e.TicketTypes.Select(tt => new TicketTypeDto(tt.Id, tt.Name, tt.Price, tt.Remaining)).ToList()
         ));
 
-        return await PaginatedList<EventDto>.CreateAsync(projectedQuery, request.PageNumber, request.PageSize);
+        var result = await PaginatedList<EventDto>.CreateAsync(projectedQuery, request.PageNumber, request.PageSize, cancellationToken);
+
+        // Сохраняем в кэш
+        await _cacheService.SetAsync(cacheKey, result, CacheConstants.EventsListExpiration, cancellationToken);
+
+        return result;
     }
 }
