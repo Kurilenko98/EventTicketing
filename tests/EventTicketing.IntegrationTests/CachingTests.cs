@@ -1,10 +1,11 @@
-﻿using System.Net.Http.Json;
-using EventTicketing.Application.Features.Events.Commands;
+﻿using EventTicketing.Application.Features.Events.Commands;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Persistence;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using System.Net;
+using System.Net.Http.Json;
 using Xunit;
 
 namespace EventTicketing.IntegrationTests;
@@ -60,5 +61,16 @@ public class CachingTests : IntegrationTestBase
         var response3 = await Client.GetAsync($"/api/events/{ev.Id}");
         var event3 = await response3.Content.ReadFromJsonAsync<EventDetailDto>();
         event3!.Title.Should().Be("Updated Title");
+    }
+    [Fact]
+    public async Task GetEvents_WithInvalidPagination_ReturnsBadRequest()
+    {
+        // Act
+        var response = await Client.GetAsync("/api/events?pageNumber=0&pageSize=10");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var content = await response.Content.ReadAsStringAsync();
+        content.Should().Contain("Page number must be greater than or equal to 1.");
     }
 }
