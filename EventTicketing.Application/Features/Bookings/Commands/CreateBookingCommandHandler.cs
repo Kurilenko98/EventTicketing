@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Resilience;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Polly;
@@ -26,10 +27,10 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
                 .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId && tt.EventId == request.EventId, ct);
 
             if (ticketType == null)
-                throw new Exception("Ticket type not found");
+                throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
 
             if (!ticketType.TryReserve(request.Quantity))
-                throw new Exception("Not enough tickets available");
+                throw new BusinessRuleViolationException("Not enough tickets available");
 
             var expiresAt = DateTime.UtcNow.AddMinutes(10);
             var booking = new Booking(request.UserId, expiresAt);

@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Resilience;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using EventTicketing.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -30,19 +31,17 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
                 .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
 
             if (booking == null)
-                throw new Exception("Booking not found");
+                throw new EntityNotFoundException(nameof(Booking), request.BookingId);
+
             if (booking.UserId != request.UserId)
-                throw new UnauthorizedAccessException("You are not the owner of this booking.");
+                throw new UnauthorizedDomainException("You are not the owner of this booking.");
 
             if (booking.Status == BookingStatus.Confirmed)
                 return new ConfirmBookingResult(booking.Tickets.Select(t => t.TicketNumber).ToList());
 
             booking.Confirm();
 
-            // Явно указываем, что бронирование изменено (на случай, если EF не отследил изменение Status)
             _context.Entry(booking).State = EntityState.Modified;
-
-            // Добавляем билеты в контекст как новые сущности
             foreach (var ticket in booking.Tickets)
             {
                 _context.Set<Ticket>().Add(ticket);
@@ -54,5 +53,4 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             return new ConfirmBookingResult(ticketNumbers);
         }, cancellationToken);
     }
-
 }

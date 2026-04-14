@@ -1,5 +1,6 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using EventTicketing.Application.Common.Constants;
@@ -31,7 +32,7 @@ public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, Event
             .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken);
 
         if (ev == null)
-            throw new KeyNotFoundException($"Event with ID {request.Id} not found.");
+            throw new EntityNotFoundException(nameof(Event), request.Id);
 
         var result = new EventDetailDto(
             ev.Id,

@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Resilience;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Polly;
@@ -28,7 +29,7 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
                 .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
 
             if (booking == null)
-                throw new Exception("Booking not found");
+                throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
             booking.Cancel();
             await _context.SaveChangesAsync(ct);
