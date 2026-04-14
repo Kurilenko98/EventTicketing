@@ -2,6 +2,7 @@
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Identity;
+using EventTicketing.Domain.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -18,6 +19,7 @@ namespace EventTicketing.Infrastructure.Persistence
         public DbSet<Booking> Bookings { get; set; }
         public DbSet<BookingItem> BookingItems { get; set; }
         public DbSet<Ticket> Tickets { get; set; }
+        public DbSet<OutboxMessage> OutboxMessages { get; set; }
 
         // Здесь позже добавятся остальные DbSet 
         protected override void OnModelCreating(ModelBuilder builder)
@@ -99,6 +101,18 @@ namespace EventTicketing.Infrastructure.Persistence
                       .WithMany()
                       .HasForeignKey(t => t.TicketTypeId)
                       .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // OutboxMessage
+            builder.Entity<OutboxMessage>(entity =>
+            {
+                entity.HasKey(m => m.Id);
+                entity.Property(m => m.Type).IsRequired().HasMaxLength(500);
+                entity.Property(m => m.Data).IsRequired().HasColumnType("jsonb");
+                entity.Property(m => m.CreatedAt).IsRequired();
+                entity.Property(m => m.ProcessedAt);
+                entity.Property(m => m.Error).HasMaxLength(1000);
+                entity.Property(m => m.RetryCount).IsRequired();
             });
         }
     }

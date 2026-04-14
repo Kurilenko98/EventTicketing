@@ -96,10 +96,17 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.UseHangfireDashboard("/hangfire"); // доступен по /hangfire
+
 // Recurring job для освобождения мест каждую минуту
 RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
     job => job.ProcessExpiredBookingsAsync(),
     Cron.Minutely);
+
+RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
+    job => job.ProcessAsync(CancellationToken.None),
+    Cron.Minutely);
+
+
 app.MapControllers();
 
 app.Run();

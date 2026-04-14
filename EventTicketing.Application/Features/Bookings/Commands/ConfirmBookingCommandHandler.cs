@@ -1,11 +1,14 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Resilience;
+using EventTicketing.Application.Events;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Exceptions;
 using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Exceptions;
+using EventTicketing.Domain.Outbox;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Polly;
+using System.Text.Json;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
@@ -46,6 +49,17 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             {
                 _context.Set<Ticket>().Add(ticket);
             }
+
+            // === Outbox: добавляем событие BookingConfirmedEvent ===
+            var @event = new BookingConfirmedEvent(
+                booking.Id,
+                booking.UserId,
+                booking.Tickets.Select(t => t.Id).ToList());
+            var outboxMessage = new OutboxMessage(
+                typeof(BookingConfirmedEvent).FullName!,
+                JsonSerializer.Serialize(@event));
+            _context.Set<OutboxMessage>().Add(outboxMessage);
+            // =====================================================
 
             await _context.SaveChangesAsync(ct);
 
