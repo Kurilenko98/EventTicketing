@@ -30,49 +30,6 @@ namespace EventTicketing.Application.UnitTests.Handlers
             property?.SetValue(ticketType, new byte[8]);
         }
 
-        [Fact(Skip = "Need integration tests with real DB due to RowVersion")]
-        public async Task Handle_ValidBooking_ShouldConfirmAndGenerateTickets()
-        {
-            // Arrange
-            var eventId = Guid.NewGuid();
-            var ticketTypeId = Guid.NewGuid();
-            var ticketType = new TicketType("Standard", 100, 10, eventId);
-            InitializeRowVersion(ticketType);
-            _context.TicketTypes.Add(ticketType);
-            await _context.SaveChangesAsync();
-
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
-            booking.AddItem(ticketType.Id, 2);
-            _context.Bookings.Add(booking);
-            await _context.SaveChangesAsync();
-
-            var command = new ConfirmBookingCommand(booking.Id, booking.UserId);
-
-            // Act
-            var result = await _handler.Handle(command, CancellationToken.None);
-
-            // Assert
-            var updatedBooking = await _context.Bookings
-                .Include(b => b.Items)
-                    .ThenInclude(i => i.TicketType)
-                .Include(b => b.Tickets)
-                .FirstOrDefaultAsync(b => b.Id == booking.Id);
-            Assert.Equal(BookingStatus.Confirmed, updatedBooking.Status);
-            Assert.Equal(2, updatedBooking.Tickets.Count);
-            Assert.All(updatedBooking.Tickets, t => Assert.Equal(ticketType.Id, t.TicketTypeId));
-            Assert.Equal(booking.Id, updatedBooking.Tickets.First().BookingId);
-        }
-
-        [Fact(Skip = "Need integration tests with real DB due to RowVersion")]
-        public async Task Handle_BookingNotFound_ShouldThrowException()
-        {
-            // Arrange
-            var command = new ConfirmBookingCommand(Guid.NewGuid(), Guid.NewGuid());
-
-            // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
-        }
-
         public void Dispose()
         {
             _context.Database.EnsureDeleted();

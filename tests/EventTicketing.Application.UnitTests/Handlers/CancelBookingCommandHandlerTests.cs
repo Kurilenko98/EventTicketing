@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -41,7 +42,6 @@ namespace EventTicketing.Application.UnitTests.Handlers
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
-            // Резервируем места
             ticketType.TryReserve(2);
             await _context.SaveChangesAsync();
 
@@ -72,7 +72,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             var command = new CancelBookingCommand(Guid.NewGuid());
 
             // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            await Assert.ThrowsAsync<EntityNotFoundException>(() => _handler.Handle(command, CancellationToken.None));
         }
 
         public void Dispose()

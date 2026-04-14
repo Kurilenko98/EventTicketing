@@ -1,5 +1,6 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System;
@@ -39,7 +40,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
-            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketType.Id, 3); // используем ticketType.Id
+            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketType.Id, 3);
 
             // Act
             var result = await _handler.Handle(command, CancellationToken.None);
@@ -61,16 +62,15 @@ namespace EventTicketing.Application.UnitTests.Handlers
         {
             // Arrange
             var eventId = Guid.NewGuid();
-            var ticketTypeId = Guid.NewGuid();
             var ticketType = new TicketType("Standard", 100, 2, eventId);
             InitializeRowVersion(ticketType);
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
-            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketTypeId, 3);
+            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketType.Id, 3);
 
             // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            await Assert.ThrowsAsync<BusinessRuleViolationException>(() => _handler.Handle(command, CancellationToken.None));
         }
 
         [Fact]
@@ -83,7 +83,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketTypeId, 3);
 
             // Act & Assert
-            await Assert.ThrowsAsync<Exception>(() => _handler.Handle(command, CancellationToken.None));
+            await Assert.ThrowsAsync<EntityNotFoundException>(() => _handler.Handle(command, CancellationToken.None));
         }
 
         public void Dispose()
