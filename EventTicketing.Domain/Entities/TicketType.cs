@@ -13,9 +13,6 @@ namespace EventTicketing.Domain.Entities
         public Guid EventId { get; private set; }
         public Event Event { get; private set; }
 
-        // Версия для оптимистической блокировки (будет использована EF Core)
-        public byte[] RowVersion { get; private set; }
-
         // Навигационное свойство
         public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
 

@@ -2,6 +2,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/EventTicketing.Application.UnitTests/EventTicketing.Application.UnitTests.csproj" />
     <Project Path="tests/EventTicketing.Domain.UnitTests/EventTicketing.Domain.UnitTests.csproj" />
+    <Project Path="tests/EventTicketing.IntegrationTests/EventTicketing.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Элементы решения/">
     <File Path="docker-compose.override.yml" />

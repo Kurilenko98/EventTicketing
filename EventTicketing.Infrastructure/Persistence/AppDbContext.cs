@@ -46,7 +46,13 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(tt => tt.Price).HasColumnType("decimal(18,2)");
                 entity.Property(tt => tt.Quantity).IsRequired();
                 entity.Property(tt => tt.Remaining).IsRequired();
-                entity.Property(tt => tt.RowVersion).IsRowVersion();
+                builder.Entity<TicketType>()
+    .Property<uint>("xmin") // Системный столбец в Postgres — это uint (xid)
+    .HasColumnName("xmin")
+    .HasColumnType("xid")
+    .ValueGeneratedOnAddOrUpdate()
+    .IsConcurrencyToken();
+
 
                 entity.HasMany(tt => tt.BookingItems)
                       .WithOne(bi => bi.TicketType)

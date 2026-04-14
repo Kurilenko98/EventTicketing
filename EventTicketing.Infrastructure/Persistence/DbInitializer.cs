@@ -36,6 +36,7 @@ public class DbInitializer : IHostedService
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка при применении миграций.");
+            throw;
         }
 
         // Создаём роли
@@ -44,7 +45,13 @@ public class DbInitializer : IHostedService
         {
             if (!await roleManager.RoleExistsAsync(role))
             {
-                await roleManager.CreateAsync(new IdentityRole<Guid>(role));
+                var result = await roleManager.CreateAsync(new IdentityRole<Guid>(role));
+                if (!result.Succeeded)
+                {
+                    var error = $"Не удалось создать роль {role}: {string.Join(", ", result.Errors.Select(e => e.Description))}";
+                    _logger.LogCritical(error);
+                    throw new Exception(error); // Делаем ошибку фатальной
+                }
                 _logger.LogInformation("Создана роль {Role}", role);
             }
         }
@@ -69,7 +76,9 @@ public class DbInitializer : IHostedService
             }
             else
             {
-                _logger.LogError("Не удалось создать администратора: {Errors}", string.Join(", ", result.Errors.Select(e => e.Description)));
+                var error = $"Не удалось создать администратора: {string.Join(", ", result.Errors.Select(e => e.Description))}";
+                _logger.LogCritical(error);
+                throw new Exception(error); // Делаем ошибку фатальной
             }
         }
     }

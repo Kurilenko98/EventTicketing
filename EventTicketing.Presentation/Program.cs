@@ -103,3 +103,5 @@ RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }
