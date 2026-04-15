@@ -1,6 +1,6 @@
-﻿using EventTicketing.Presentation;
-using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
+using EventTicketing.Presentation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Respawn;
+using StackExchange.Redis;
 using System.Data.Common;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
@@ -39,17 +40,19 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-
+        builder.UseEnvironment("Testing");
 
         builder.ConfigureTestServices(services =>
         {
-            // Удаляем существующую регистрацию DbContext
+            // Удаляем существующие регистрации DbContext
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
 
             // Регистрируем DbContext с контейнерной строкой подключения
             services.AddDbContext<AppDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString()));
+                options.UseNpgsql(_postgres.GetConnectionString())
+                       .EnableSensitiveDataLogging()
+                       .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information));
 
             // Подменяем Redis на контейнерный
             services.AddStackExchangeRedisCache(options =>
@@ -58,6 +61,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.InstanceName = "EventTicketing_Test_";
             });
 
+            // Удаляем существующую регистрацию IConnectionMultiplexer и добавляем новую
+            services.RemoveAll<IConnectionMultiplexer>();
+            services.AddSingleton<IConnectionMultiplexer>(sp =>
+                ConnectionMultiplexer.Connect(_redis.GetConnectionString()));
+
             // Отключаем JWT и включаем тестовую аутентификацию
             services.AddAuthentication(options =>
             {
@@ -65,11 +73,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
             })
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
-            services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(_postgres.GetConnectionString())
-           .EnableSensitiveDataLogging()
-           .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information));
-
         });
     }
 

@@ -9,16 +9,31 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
+    private readonly ICurrentUserService _currentUserService;
 
-    public CreateEventCommandHandler(IApplicationDbContext context, ICacheService cacheService)
+    public CreateEventCommandHandler(
+        IApplicationDbContext context,
+        ICacheService cacheService,
+        ICurrentUserService currentUserService)
     {
         _context = context;
         _cacheService = cacheService;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
-        var ev = new Event(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
+        var organizerId = _currentUserService.UserId;
+        if (organizerId == Guid.Empty)
+            throw new UnauthorizedAccessException("User is not authenticated.");
+
+        var ev = new Event(
+            request.Title,
+            request.Description,
+            request.StartDate,
+            request.EndDate,
+            request.Location,
+            organizerId);
 
         foreach (var ttInput in request.TicketTypes)
         {
@@ -29,7 +44,6 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
         _context.Set<Event>().Add(ev);
         await _context.SaveChangesAsync(cancellationToken);
 
-        // Инвалидация кэша списков мероприятий
         await _cacheService.RemoveByPatternAsync($"{CacheConstants.EventsListKeyPrefix}:*", cancellationToken);
 
         return ev.Id;

@@ -11,11 +11,16 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
+    private readonly ICurrentUserService _currentUserService;
 
-    public DeleteEventCommandHandler(IApplicationDbContext context, ICacheService cacheService)
+    public DeleteEventCommandHandler(
+        IApplicationDbContext context,
+        ICacheService cacheService,
+        ICurrentUserService currentUserService)
     {
         _context = context;
         _cacheService = cacheService;
+        _currentUserService = currentUserService;
     }
 
     public async Task Handle(DeleteEventCommand request, CancellationToken cancellationToken)
@@ -25,6 +30,10 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
 
         if (ev == null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
+
+        // Проверка прав
+        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+            throw new UnauthorizedDomainException("You do not have permission to delete this event.");
 
         _context.Set<Event>().Remove(ev);
         await _context.SaveChangesAsync(cancellationToken);

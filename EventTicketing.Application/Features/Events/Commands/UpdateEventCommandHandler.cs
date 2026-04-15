@@ -11,11 +11,16 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
+    private readonly ICurrentUserService _currentUserService;
 
-    public UpdateEventCommandHandler(IApplicationDbContext context, ICacheService cacheService)
+    public UpdateEventCommandHandler(
+        IApplicationDbContext context,
+        ICacheService cacheService,
+        ICurrentUserService currentUserService)
     {
         _context = context;
         _cacheService = cacheService;
+        _currentUserService = currentUserService;
     }
 
     public async Task Handle(UpdateEventCommand request, CancellationToken cancellationToken)
@@ -26,6 +31,10 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
 
         if (ev == null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
+
+        // Проверка прав: только организатор или администратор
+        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+            throw new UnauthorizedDomainException("You do not have permission to update this event.");
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 

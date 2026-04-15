@@ -43,6 +43,15 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("IX_Bookings_ExpiresAt");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Bookings_Status");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_Bookings_UserId");
+
                     b.ToTable("Bookings");
                 });
 
@@ -92,6 +101,9 @@ namespace EventTicketing.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -101,6 +113,12 @@ namespace EventTicketing.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OrganizerId")
+                        .HasDatabaseName("IX_Events_OrganizerId");
+
+                    b.HasIndex("StartDate")
+                        .HasDatabaseName("IX_Events_StartDate");
 
                     b.ToTable("Events");
                 });

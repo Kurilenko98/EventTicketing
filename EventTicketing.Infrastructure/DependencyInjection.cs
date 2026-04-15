@@ -4,6 +4,7 @@ using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,8 @@ namespace EventTicketing.Infrastructure
     {
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
+            services.AddHttpContextAccessor();
+            services.AddScoped<ICurrentUserService, CurrentUserService>();
             // Добавляем DbContext
             services.AddDbContext<AppDbContext>(options =>
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
@@ -54,6 +57,8 @@ namespace EventTicketing.Infrastructure
                     };
                 });
             services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+
+            services.AddScoped<IDbInitializer, DbInitializerService>();
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
             services.AddHostedService<DbInitializer>();
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());

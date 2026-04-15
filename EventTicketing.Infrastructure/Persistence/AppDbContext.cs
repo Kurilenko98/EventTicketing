@@ -34,10 +34,18 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.Description).HasMaxLength(2000);
                 entity.Property(e => e.Location).IsRequired().HasMaxLength(200);
+                entity.Property(e => e.OrganizerId).IsRequired();
+
+
+                // Индексы
+                entity.HasIndex(e => e.StartDate).HasDatabaseName("IX_Events_StartDate");
+                entity.HasIndex(e => e.OrganizerId).HasDatabaseName("IX_Events_OrganizerId");
+
                 entity.HasMany(e => e.TicketTypes)
                       .WithOne(tt => tt.Event)
                       .HasForeignKey(tt => tt.EventId)
                       .OnDelete(DeleteBehavior.Cascade);
+
             });
 
             // TicketType
@@ -81,6 +89,10 @@ namespace EventTicketing.Infrastructure.Persistence
                       .WithOne(t => t.Booking)
                       .HasForeignKey(t => t.BookingId)
                       .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
+                entity.HasIndex(b => b.Status).HasDatabaseName("IX_Bookings_Status");
+                entity.HasIndex(b => b.ExpiresAt).HasDatabaseName("IX_Bookings_ExpiresAt");
             });
 
             // BookingItem

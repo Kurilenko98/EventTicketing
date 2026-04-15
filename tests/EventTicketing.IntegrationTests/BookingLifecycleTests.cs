@@ -21,7 +21,7 @@ public class BookingLifecycleTests : IntegrationTestBase
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var ev = new Event("Test Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Location");
+        var ev = new Event("Test Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Location", Guid.NewGuid());
         db.Events.Add(ev);
         await db.SaveChangesAsync();
 

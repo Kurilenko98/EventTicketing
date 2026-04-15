@@ -1,11 +1,5 @@
 ﻿using System;
-using System;
 using System.Collections.Generic;
-using System.Collections.Generic;
-using System.Linq;
-using System.Net.Sockets;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace EventTicketing.Domain.Entities
 {
@@ -18,12 +12,13 @@ namespace EventTicketing.Domain.Entities
         public DateTime EndDate { get; private set; }
         public string Location { get; private set; }
         public DateTime CreatedAt { get; private set; }
+        public Guid OrganizerId { get; private set; } // новое поле
 
         // Навигационное свойство
         public ICollection<TicketType> TicketTypes { get; private set; } = new List<TicketType>();
 
-        // Конструктор для создания нового мероприятия
-        public Event(string title, string description, DateTime startDate, DateTime endDate, string location)
+        // Конструктор с OrganizerId
+        public Event(string title, string description, DateTime startDate, DateTime endDate, string location, Guid organizerId)
         {
             Id = Guid.NewGuid();
             Title = title;
@@ -31,14 +26,14 @@ namespace EventTicketing.Domain.Entities
             StartDate = startDate;
             EndDate = endDate;
             Location = location;
+            OrganizerId = organizerId;
             CreatedAt = DateTime.UtcNow;
         }
 
-        // Пустой конструктор для EF Core (private)
         private Event() { }
+
         public void UpdateDetails(string title, string description, DateTime startDate, DateTime endDate, string location)
         {
-            // Простейшая валидация (можно расширить)
             if (string.IsNullOrWhiteSpace(title))
                 throw new ArgumentException("Title cannot be empty", nameof(title));
             if (startDate >= endDate)

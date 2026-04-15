@@ -23,6 +23,16 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     {
         return await _retryPolicy.ExecuteAsync(async (ct) =>
         {
+            // Загружаем мероприятие для проверки даты
+            var ev = await _context.Set<Event>()
+                .FirstOrDefaultAsync(e => e.Id == request.EventId, ct);
+
+            if (ev == null)
+                throw new EntityNotFoundException(nameof(Event), request.EventId);
+
+            if (ev.StartDate <= DateTime.UtcNow)
+                throw new BusinessRuleViolationException("Cannot book tickets for past events.");
+
             var ticketType = await _context.Set<TicketType>()
                 .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId && tt.EventId == request.EventId, ct);
 

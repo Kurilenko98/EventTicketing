@@ -17,8 +17,13 @@ public class CachingTests : IntegrationTestBase
     [Fact]
     public async Task EventDetailsCache_InvalidatesOnUpdate()
     {
-        // Arrange: создаём мероприятие напрямую в БД
-        var ev = new Event("Cached Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc");
+        // Arrange
+        var organizerId = Guid.NewGuid();
+
+        var ev = new Event("Cached Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc", organizerId);
+        var ticketType = new TicketType("Standard", 100, 10, ev.Id);
+        ev.TicketTypes.Add(ticketType);
+
         using (var scope = Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -32,12 +37,12 @@ public class CachingTests : IntegrationTestBase
         var event1 = await response1.Content.ReadFromJsonAsync<EventDetailDto>();
         event1!.Title.Should().Be("Cached Event");
 
-        // Второй запрос — должен вернуться из кэша (проверим, что без изменений)
+        // Второй запрос — должен вернуться из кэша
         var response2 = await Client.GetAsync($"/api/events/{ev.Id}");
         var event2 = await response2.Content.ReadFromJsonAsync<EventDetailDto>();
         event2!.Title.Should().Be("Cached Event");
 
-        // Обновляем мероприятие через API (требуется авторизация организатора/админа)
+        // Обновляем мероприятие через API
         var updateCommand = new UpdateEventCommand(
             ev.Id,
             "Updated Title",
@@ -45,16 +50,30 @@ public class CachingTests : IntegrationTestBase
             ev.StartDate,
             ev.EndDate,
             ev.Location,
-            new List<TicketTypeUpdateInput>());
+            new List<TicketTypeUpdateInput>
+            {
+            new TicketTypeUpdateInput(ticketType.Id, "VIP", 200, 5)
+            });
 
-        var userId = Guid.NewGuid();
         using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{ev.Id}")
         {
             Content = JsonContent.Create(updateCommand)
         };
-        updateRequest.Headers.Add("X-User-Id", Guid.NewGuid().ToString());
-        updateRequest.Headers.Add("X-Roles", "Organizer"); // <-- вот эту строку добавить
+        updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
+        updateRequest.Headers.Add("X-Roles", "Organizer");
+
         var updateResponse = await Client.SendAsync(updateRequest);
+        if (!updateResponse.IsSuccessStatusCode)
+        {
+            var errorContent = await updateResponse.Content.ReadAsStringAsync();
+            throw new Exception($"Update failed with status {updateResponse.StatusCode}: {errorContent}");
+        }
+
+
+        // Для отладки можно раскомментировать
+        // var errorContent = await updateResponse.Content.ReadAsStringAsync();
+        // updateResponse.EnsureSuccessStatusCode();
+
         updateResponse.EnsureSuccessStatusCode();
 
         // Третий запрос — должен вернуть обновлённые данные (кэш сброшен)
@@ -62,6 +81,7 @@ public class CachingTests : IntegrationTestBase
         var event3 = await response3.Content.ReadFromJsonAsync<EventDetailDto>();
         event3!.Title.Should().Be("Updated Title");
     }
+
     [Fact]
     public async Task GetEvents_WithInvalidPagination_ReturnsBadRequest()
     {

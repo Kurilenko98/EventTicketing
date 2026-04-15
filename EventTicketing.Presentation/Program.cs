@@ -1,6 +1,7 @@
 using EventTicketing.Application;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure;
+using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Presentation.Middleware;
@@ -95,16 +96,35 @@ app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.UseHangfireDashboard("/hangfire"); // доступен по /hangfire
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = new[] { new HangfireAuthorizationFilter() }
+    });
 
-// Recurring job для освобождения мест каждую минуту
-RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
-    job => job.ProcessExpiredBookingsAsync(),
-    Cron.Minutely);
+    RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
+        job => job.ProcessExpiredBookingsAsync(),
+        Cron.Minutely);
 
-RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
-    job => job.ProcessAsync(CancellationToken.None),
-    Cron.Minutely);
+    RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
+        job => job.ProcessAsync(CancellationToken.None),
+        Cron.Minutely);
+}
+
+//app.UseHangfireDashboard("/hangfire", new DashboardOptions
+//{
+//    Authorization = new[] { new HangfireAuthorizationFilter() }
+//}); // доступен по /hangfire
+
+//// Recurring job для освобождения мест каждую минуту
+//RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
+//    job => job.ProcessExpiredBookingsAsync(),
+//    Cron.Minutely);
+
+//RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
+//    job => job.ProcessAsync(CancellationToken.None),
+//    Cron.Minutely);
 
 
 app.MapControllers();

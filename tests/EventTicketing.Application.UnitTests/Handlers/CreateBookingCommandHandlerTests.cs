@@ -34,13 +34,17 @@ namespace EventTicketing.Application.UnitTests.Handlers
         public async Task Handle_ValidCommand_ShouldCreateBookingAndDecreaseRemaining()
         {
             // Arrange
-            var eventId = Guid.NewGuid();
-            var ticketType = new TicketType("Standard", 100, 10, eventId);
+            var organizerId = Guid.NewGuid();
+            var ev = new Event("Test Event", "Description", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Location", organizerId);
+            _context.Events.Add(ev);
+            await _context.SaveChangesAsync();
+
+            var ticketType = new TicketType("Standard", 100, 10, ev.Id);
             InitializeRowVersion(ticketType);
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
-            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketType.Id, 3);
+            var command = new CreateBookingCommand(Guid.NewGuid(), ev.Id, ticketType.Id, 3);
 
             // Act
             var result = await _handler.Handle(command, CancellationToken.None);
@@ -61,13 +65,17 @@ namespace EventTicketing.Application.UnitTests.Handlers
         public async Task Handle_InsufficientTickets_ShouldThrowException()
         {
             // Arrange
-            var eventId = Guid.NewGuid();
-            var ticketType = new TicketType("Standard", 100, 2, eventId);
+            var organizerId = Guid.NewGuid();
+            var ev = new Event("Test Event", "Description", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Location", organizerId);
+            _context.Events.Add(ev);
+            await _context.SaveChangesAsync();
+
+            var ticketType = new TicketType("Standard", 100, 2, ev.Id);
             InitializeRowVersion(ticketType);
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
-            var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketType.Id, 3);
+            var command = new CreateBookingCommand(Guid.NewGuid(), ev.Id, ticketType.Id, 3);
 
             // Act & Assert
             await Assert.ThrowsAsync<BusinessRuleViolationException>(() => _handler.Handle(command, CancellationToken.None));
