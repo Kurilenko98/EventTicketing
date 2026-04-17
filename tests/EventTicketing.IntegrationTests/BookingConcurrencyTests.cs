@@ -52,8 +52,20 @@ public class BookingConcurrencyTests : IntegrationTestBase
         var results = await Task.WhenAll(task1, task2);
 
         // Assert
-        results.Count(r => r.IsSuccess).Should().Be(1);
-        results.Count(r => !r.IsSuccess).Should().Be(1);
+        var successful = results.Where(r => r.IsSuccess).ToList();
+        var failed = results.Where(r => !r.IsSuccess).ToList();
+
+        successful.Should().HaveCount(1);
+        failed.Should().HaveCount(1);
+
+        // Успешный запрос должен вернуть 201 Created (или 200 OK в зависимости от реализации)
+        successful[0].StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // Неуспешный запрос должен вернуть 400 Bad Request (BusinessRuleViolationException) 
+        // или 409 Conflict (DbUpdateConcurrencyException) в зависимости от того, какая ошибка возникает первой.
+        // Принимаем оба варианта.
+        failed[0].StatusCode.Should().Match(status =>
+            status == HttpStatusCode.BadRequest || status == HttpStatusCode.Conflict);
     }
 
     private async Task<(bool IsSuccess, HttpStatusCode StatusCode)> TryBook(Guid userId, CreateBookingRequest request)
