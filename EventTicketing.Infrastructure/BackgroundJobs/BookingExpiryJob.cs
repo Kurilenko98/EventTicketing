@@ -21,39 +21,47 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
             using var scope = _serviceProvider.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-            // Находим просроченные брони (Pending и ExpiresAt < Now)
-            var expiredBookings = await context.Bookings
-                .Include(b => b.Items)
-                    .ThenInclude(i => i.TicketType)
-                .Where(b => b.Status == Domain.Enums.BookingStatus.Pending && b.ExpiresAt < DateTime.UtcNow)
-                .ToListAsync();
+            const int batchSize = 100;
+            bool hasMore;
 
-            if (!expiredBookings.Any())
+            do
             {
-                _logger.LogInformation("No expired bookings found.");
-                return;
-            }
+                var expiredBookings = await context.Bookings
+                    .Include(b => b.Items)
+                        .ThenInclude(i => i.TicketType)
+                    .Where(b => b.Status == Domain.Enums.BookingStatus.Pending && b.ExpiresAt < DateTime.UtcNow)
+                    .Take(batchSize)
+                    .ToListAsync();
 
-            foreach (var booking in expiredBookings)
-            {
-                try
+                hasMore = expiredBookings.Count == batchSize;
+
+                if (!expiredBookings.Any() && !hasMore)
                 {
-                    booking.Expire();
+                    _logger.LogInformation("No expired bookings found.");
+                    break;
+                }
 
-                    // Явно помечаем все затронутые TicketType как изменённые
-                    foreach (var item in booking.Items)
+                foreach (var booking in expiredBookings)
+                {
+                    try
                     {
-                        context.Entry(item.TicketType).State = EntityState.Modified;
-                    }
+                        booking.Expire();
 
-                    await context.SaveChangesAsync();
-                    _logger.LogInformation("Expired booking {BookingId} processed.", booking.Id);
+                        // Явно помечаем все затронутые TicketType как изменённые
+                        foreach (var item in booking.Items)
+                        {
+                            context.Entry(item.TicketType).State = EntityState.Modified;
+                        }
+
+                        await context.SaveChangesAsync();
+                        _logger.LogInformation("Expired booking {BookingId} processed.", booking.Id);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Failed to expire booking {BookingId}", booking.Id);
+                    }
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to expire booking {BookingId}", booking.Id);
-                }
-            }
+            } while (hasMore);
         }
     }
 }
