@@ -24,14 +24,21 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         await _retryPolicy.ExecuteAsync(async (ct) =>
         {
             var booking = await _context.Set<Booking>()
-                .Include(b => b.Items)
-                    .ThenInclude(i => i.TicketType)
-                .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
+    .Include(b => b.Items)
+        .ThenInclude(i => i.TicketType)
+    .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
 
             if (booking == null)
                 throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
             booking.Cancel();
+
+            // Явно помечаем все затронутые TicketType как изменённые
+            foreach (var item in booking.Items)
+            {
+                _context.Entry(item.TicketType).State = EntityState.Modified;
+            }
+
             await _context.SaveChangesAsync(ct);
         }, cancellationToken);
 

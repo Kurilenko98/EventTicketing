@@ -38,8 +38,14 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
             {
                 try
                 {
-                    // Используем доменную логику Expire()
                     booking.Expire();
+
+                    // Явно помечаем все затронутые TicketType как изменённые
+                    foreach (var item in booking.Items)
+                    {
+                        context.Entry(item.TicketType).State = EntityState.Modified;
+                    }
+
                     await context.SaveChangesAsync();
                     _logger.LogInformation("Expired booking {BookingId} processed.", booking.Id);
                 }
