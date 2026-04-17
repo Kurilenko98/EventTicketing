@@ -50,9 +50,10 @@ namespace EventTicketing.Domain.Entities
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
 
-            // Возвращаем места
             foreach (var item in Items)
             {
+                if (item.TicketType == null)
+                    throw new InvalidOperationException($"TicketType must be loaded for booking item {item.Id}.");
                 item.TicketType.Release(item.Quantity);
             }
 
@@ -66,6 +67,8 @@ namespace EventTicketing.Domain.Entities
 
             foreach (var item in Items)
             {
+                if (item.TicketType == null)
+                    throw new InvalidOperationException($"TicketType must be loaded for booking item {item.Id}.");
                 item.TicketType.Release(item.Quantity);
             }
 
