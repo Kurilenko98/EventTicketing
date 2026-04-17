@@ -1,7 +1,9 @@
-﻿using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Application.Common.Resilience;
+using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Polly;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs
 {
@@ -9,11 +11,13 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<BookingExpiryJob> _logger;
+        private readonly IAsyncPolicy _retryPolicy;
 
         public BookingExpiryJob(IServiceProvider serviceProvider, ILogger<BookingExpiryJob> logger)
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
+            _retryPolicy = Policies.RetryOnConcurrency;
         }
 
         public async Task ProcessExpiredBookingsAsync()
@@ -45,20 +49,23 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
                 {
                     try
                     {
-                        booking.Expire();
-
-                        // Явно помечаем все затронутые TicketType как изменённые
-                        foreach (var item in booking.Items)
+                        await _retryPolicy.ExecuteAsync(async () =>
                         {
-                            context.Entry(item.TicketType).State = EntityState.Modified;
-                        }
+                            booking.Expire();
 
-                        await context.SaveChangesAsync();
+                            foreach (var item in booking.Items)
+                            {
+                                context.Entry(item.TicketType).State = EntityState.Modified;
+                            }
+
+                            await context.SaveChangesAsync();
+                        });
+
                         _logger.LogInformation("Expired booking {BookingId} processed.", booking.Id);
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to expire booking {BookingId}", booking.Id);
+                        _logger.LogError(ex, "Failed to expire booking {BookingId} after retries", booking.Id);
                     }
                 }
             } while (hasMore);
