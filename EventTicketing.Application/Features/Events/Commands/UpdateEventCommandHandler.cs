@@ -38,6 +38,15 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 
+        // Проверяем, существуют ли бронирования для этого мероприятия
+        var hasBookings = await _context.Set<BookingItem>()
+            .AnyAsync(bi => bi.TicketType.EventId == request.Id, cancellationToken);
+
+        if (hasBookings)
+        {
+            throw new BusinessRuleViolationException("Cannot modify ticket types for an event that already has bookings.");
+        }
+
         _context.Set<TicketType>().RemoveRange(ev.TicketTypes);
 
         foreach (var ttInput in request.TicketTypes)
