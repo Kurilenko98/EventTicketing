@@ -5,6 +5,11 @@ using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Фоновая задача для обработки исходящих сообщений (Outbox Pattern).
+/// В текущей реализации является заглушкой: сообщения помечаются как обработанные без реальной диспетчеризации.
+/// Полноценная реализация (публикация событий через MediatR, отправка email, генерация PDF) планируется в будущих итерациях.
+/// </summary>
 public class OutboxProcessorJob
 {
     private readonly AppDbContext _context;
@@ -28,9 +33,10 @@ public class OutboxProcessorJob
         {
             try
             {
-                // Пока заглушка: просто логируем, что обработали.
-                _logger.LogInformation("Processing outbox message {MessageId} of type {Type}", message.Id, message.Type);
-                // В будущем здесь будет диспатч события в зависимости от Type.
+                // ЗАГЛУШКА: реальная диспетчеризация событий будет добавлена позже
+                _logger.LogInformation("Processing outbox message {MessageId} of type {Type} (placeholder)", message.Id, message.Type);
+
+                // TODO: Implement actual event dispatch (e.g., via MediatR, email service, PDF generation)
 
                 message.MarkAsProcessed();
             }
