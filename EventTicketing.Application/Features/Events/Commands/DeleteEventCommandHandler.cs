@@ -26,7 +26,7 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
     public async Task Handle(DeleteEventCommand request, CancellationToken cancellationToken)
     {
         var ev = await _context.Set<Event>()
-            .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken);
+    .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken);
 
         if (ev == null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
@@ -34,6 +34,15 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
         // Проверка прав
         if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
             throw new UnauthorizedDomainException("You do not have permission to delete this event.");
+
+        // Проверяем, есть ли бронирования для этого мероприятия
+        var hasBookings = await _context.Set<BookingItem>()
+            .AnyAsync(bi => bi.TicketType.EventId == request.Id, cancellationToken);
+
+        if (hasBookings)
+        {
+            throw new BusinessRuleViolationException("Cannot delete an event that already has bookings.");
+        }
 
         _context.Set<Event>().Remove(ev);
         await _context.SaveChangesAsync(cancellationToken);
