@@ -48,7 +48,8 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost("{id}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid id)
         {
-            await _mediator.Send(new CancelBookingCommand(id));
+            var userId = GetCurrentUserId();
+            await _mediator.Send(new CancelBookingCommand(id, userId));
             return NoContent();
         }
 
