@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 
 namespace EventTicketing.Domain.Entities
 {
@@ -12,6 +13,9 @@ namespace EventTicketing.Domain.Entities
         public int Remaining { get; private set; }         // доступно для продажи
         public Guid EventId { get; private set; }
         public Event Event { get; private set; }
+
+        [Timestamp]
+        public uint xmin { get; private set; }
 
         // Навигационное свойство
         public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
