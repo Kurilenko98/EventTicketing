@@ -35,6 +35,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
         public async Task Handle_ValidBooking_ShouldCancelAndReleaseSeats()
         {
             // Arrange
+            var userId = Guid.NewGuid();
             var eventId = Guid.NewGuid();
             var ticketTypeId = Guid.NewGuid();
             var ticketType = new TicketType("Standard", 100, 10, eventId);
@@ -45,12 +46,12 @@ namespace EventTicketing.Application.UnitTests.Handlers
             ticketType.TryReserve(2);
             await _context.SaveChangesAsync();
 
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
+            var booking = new Booking(userId, DateTime.UtcNow.AddMinutes(10));
             booking.AddItem(ticketType.Id, 2);
             _context.Bookings.Add(booking);
             await _context.SaveChangesAsync();
 
-            var command = new CancelBookingCommand(booking.Id);
+            var command = new CancelBookingCommand(booking.Id, userId);
 
             // Act
             await _handler.Handle(command, CancellationToken.None);
@@ -66,10 +67,37 @@ namespace EventTicketing.Application.UnitTests.Handlers
         }
 
         [Fact]
+        public async Task Handle_WrongUser_ShouldThrowUnauthorizedDomainException()
+        {
+            // Arrange
+            var ownerId = Guid.NewGuid();
+            var otherUserId = Guid.NewGuid();
+            var eventId = Guid.NewGuid();
+            var ticketTypeId = Guid.NewGuid();
+            var ticketType = new TicketType("Standard", 100, 10, eventId);
+            InitializeRowVersion(ticketType);
+            _context.TicketTypes.Add(ticketType);
+            await _context.SaveChangesAsync();
+
+            ticketType.TryReserve(2);
+            await _context.SaveChangesAsync();
+
+            var booking = new Booking(ownerId, DateTime.UtcNow.AddMinutes(10));
+            booking.AddItem(ticketType.Id, 2);
+            _context.Bookings.Add(booking);
+            await _context.SaveChangesAsync();
+
+            var command = new CancelBookingCommand(booking.Id, otherUserId);
+
+            // Act & Assert
+            await Assert.ThrowsAsync<UnauthorizedDomainException>(() => _handler.Handle(command, CancellationToken.None));
+        }
+
+        [Fact]
         public async Task Handle_BookingNotFound_ShouldThrowException()
         {
             // Arrange
-            var command = new CancelBookingCommand(Guid.NewGuid());
+            var command = new CancelBookingCommand(Guid.NewGuid(), Guid.NewGuid());
 
             // Act & Assert
             await Assert.ThrowsAsync<EntityNotFoundException>(() => _handler.Handle(command, CancellationToken.None));
