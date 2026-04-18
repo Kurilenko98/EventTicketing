@@ -6,6 +6,8 @@ using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using EventTicketing.Application.UnitTests.Helpers;
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,12 +33,6 @@ namespace EventTicketing.Application.UnitTests.Handlers
             _cacheServiceMock = new Mock<ICacheService>();
             _currentUserServiceMock = new Mock<ICurrentUserService>();
             _handler = new UpdateEventCommandHandler(_context, _cacheServiceMock.Object, _currentUserServiceMock.Object);
-        }
-
-        private void InitializeRowVersion(TicketType ticketType)
-        {
-            var property = typeof(TicketType).GetProperty("RowVersion");
-            property?.SetValue(ticketType, new byte[8]);
         }
 
         [Fact]

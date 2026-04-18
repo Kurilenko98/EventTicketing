@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
+using EventTicketing.Application.UnitTests.Helpers;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Exceptions;
@@ -25,11 +26,6 @@ namespace EventTicketing.Application.UnitTests.Handlers
             _handler = new CancelBookingCommandHandler(_context);
         }
 
-        private void InitializeRowVersion(TicketType ticketType)
-        {
-            var property = typeof(TicketType).GetProperty("RowVersion");
-            property?.SetValue(ticketType, new byte[8]);
-        }
 
         [Fact]
         public async Task Handle_ValidBooking_ShouldCancelAndReleaseSeats()
@@ -39,7 +35,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             var eventId = Guid.NewGuid();
             var ticketTypeId = Guid.NewGuid();
             var ticketType = new TicketType("Standard", 100, 10, eventId);
-            InitializeRowVersion(ticketType);
+            TestDataHelper.SetXmin(ticketType);
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
@@ -75,7 +71,7 @@ namespace EventTicketing.Application.UnitTests.Handlers
             var eventId = Guid.NewGuid();
             var ticketTypeId = Guid.NewGuid();
             var ticketType = new TicketType("Standard", 100, 10, eventId);
-            InitializeRowVersion(ticketType);
+            TestDataHelper.SetXmin(ticketType);
             _context.TicketTypes.Add(ticketType);
             await _context.SaveChangesAsync();
 
