@@ -80,7 +80,7 @@ builder.Services.AddApplication();
 
 var app = builder.Build();
 
-// Настройка конвейера HTTP
+//Настройка конвейера HTTP
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -111,21 +111,6 @@ if (!app.Environment.IsEnvironment("Testing"))
         job => job.ProcessAsync(CancellationToken.None),
         Cron.Minutely);
 }
-
-//app.UseHangfireDashboard("/hangfire", new DashboardOptions
-//{
-//    Authorization = new[] { new HangfireAuthorizationFilter() }
-//}); // доступен по /hangfire
-
-//// Recurring job для освобождения мест каждую минуту
-//RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
-//    job => job.ProcessExpiredBookingsAsync(),
-//    Cron.Minutely);
-
-//RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
-//    job => job.ProcessAsync(CancellationToken.None),
-//    Cron.Minutely);
-
 
 app.MapControllers();
 

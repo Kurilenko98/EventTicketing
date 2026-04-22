@@ -17,6 +17,7 @@ namespace EventTicketing.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
+                .HasDefaultSchema("public")
                 .HasAnnotation("ProductVersion", "9.0.5")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
@@ -52,7 +53,7 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("IX_Bookings_UserId");
 
-                    b.ToTable("Bookings");
+                    b.ToTable("Bookings", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.BookingItem", b =>
@@ -76,7 +77,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("BookingItems");
+                    b.ToTable("BookingItems", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.Event", b =>
@@ -120,7 +121,7 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasIndex("StartDate")
                         .HasDatabaseName("IX_Events_StartDate");
 
-                    b.ToTable("Events");
+                    b.ToTable("Events", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.Ticket", b =>
@@ -150,7 +151,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("Tickets");
+                    b.ToTable("Tickets", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.TicketType", b =>
@@ -186,7 +187,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("EventId");
 
-                    b.ToTable("TicketTypes");
+                    b.ToTable("TicketTypes", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Identity.ApplicationUser", b =>
@@ -258,7 +259,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
-                    b.ToTable("AspNetUsers", (string)null);
+                    b.ToTable("AspNetUsers", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Outbox.OutboxMessage", b =>
@@ -291,7 +292,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("OutboxMessages");
+                    b.ToTable("OutboxMessages", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -318,7 +319,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("RoleNameIndex");
 
-                    b.ToTable("AspNetRoles", (string)null);
+                    b.ToTable("AspNetRoles", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -342,7 +343,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetRoleClaims", (string)null);
+                    b.ToTable("AspNetRoleClaims", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
@@ -366,7 +367,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserClaims", (string)null);
+                    b.ToTable("AspNetUserClaims", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
@@ -387,7 +388,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("AspNetUserLogins", (string)null);
+                    b.ToTable("AspNetUserLogins", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserRole<System.Guid>", b =>
@@ -402,7 +403,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("RoleId");
 
-                    b.ToTable("AspNetUserRoles", (string)null);
+                    b.ToTable("AspNetUserRoles", "public");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
@@ -421,7 +422,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasKey("UserId", "LoginProvider", "Name");
 
-                    b.ToTable("AspNetUserTokens", (string)null);
+                    b.ToTable("AspNetUserTokens", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.BookingItem", b =>

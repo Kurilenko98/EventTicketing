@@ -24,6 +24,8 @@ namespace EventTicketing.Infrastructure.Persistence
         // Здесь позже добавятся остальные DbSet 
         protected override void OnModelCreating(ModelBuilder builder)
         {
+            builder.HasDefaultSchema("public");
+
             base.OnModelCreating(builder);
 
             // Конфигурация Event

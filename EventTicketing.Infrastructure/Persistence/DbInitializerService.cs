@@ -27,6 +27,7 @@ public class DbInitializerService : IDbInitializer
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
+        await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
         // Применяем миграции
         try
         {

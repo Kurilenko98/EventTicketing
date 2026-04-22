@@ -5,9 +5,13 @@
     <Project Path="tests/EventTicketing.IntegrationTests/EventTicketing.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Элементы решения/">
+    <File Path=".env" />
+    <File Path=".env.example" />
+    <File Path=".gitignore" />
     <File Path="docker-compose.override.yml" />
     <File Path="docker-compose.yml" />
     <File Path="Dockerfile" />
+    <File Path="README.md" />
   </Folder>
   <Project Path="EventTicketing.Application/EventTicketing.Application.csproj" />
   <Project Path="EventTicketing.Domain/EventTicketing.Domain.csproj" />
