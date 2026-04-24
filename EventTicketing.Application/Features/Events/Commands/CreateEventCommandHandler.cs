@@ -10,15 +10,18 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
     private readonly ICurrentUserService _currentUserService;
+    private readonly TimeProvider _timeProvider;
 
     public CreateEventCommandHandler(
         IApplicationDbContext context,
         ICacheService cacheService,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        TimeProvider timeProvider)
     {
         _context = context;
         _cacheService = cacheService;
         _currentUserService = currentUserService;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken cancellationToken)
@@ -33,7 +36,8 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
             request.StartDate,
             request.EndDate,
             request.Location,
-            organizerId);
+            organizerId,
+            _timeProvider.GetUtcNow().UtcDateTime);
 
         foreach (var ttInput in request.TicketTypes)
         {

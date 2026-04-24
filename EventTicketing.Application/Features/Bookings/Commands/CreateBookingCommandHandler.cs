@@ -12,11 +12,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly IAsyncPolicy _retryPolicy;
+    private readonly TimeProvider _timeProvider;
 
-    public CreateBookingCommandHandler(IApplicationDbContext context)
+    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     {
         _context = context;
         _retryPolicy = Policies.RetryOnConcurrency;
+        _timeProvider = timeProvider;
     }
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
@@ -30,7 +32,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             if (ev == null)
                 throw new EntityNotFoundException(nameof(Event), request.EventId);
 
-            if (ev.StartDate <= DateTime.UtcNow)
+            if (ev.StartDate <= _timeProvider.GetUtcNow())
                 throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
             var ticketType = await _context.Set<TicketType>()
@@ -44,8 +46,10 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
             _context.Entry(ticketType).State = EntityState.Modified;
 
-            var expiresAt = DateTime.UtcNow.AddMinutes(10);
-            var booking = new Booking(request.UserId, expiresAt);
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+            var expiresAt = now.AddMinutes(10);
+            var booking = new Booking(request.UserId, expiresAt, now);
             booking.AddItem(request.TicketTypeId, request.Quantity);
 
             _context.Set<Booking>().Add(booking);

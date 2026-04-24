@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Mvc;
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 
 namespace EventTicketing.Presentation.Controllers
 {
@@ -39,7 +40,7 @@ namespace EventTicketing.Presentation.Controllers
             if (!result.Succeeded)
                 return BadRequest(result.Errors);
 
-            await _userManager.AddToRoleAsync(user, "Customer");
+            await _userManager.AddToRoleAsync(user, Roles.Customer);
 
             return Ok(new { message = "User registered successfully" });
         }

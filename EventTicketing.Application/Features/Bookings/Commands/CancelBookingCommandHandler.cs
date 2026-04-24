@@ -12,11 +12,13 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly IAsyncPolicy _retryPolicy;
+    private readonly TimeProvider _timeProvider;
 
-    public CancelBookingCommandHandler(IApplicationDbContext context)
+    public CancelBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     {
         _context = context;
         _retryPolicy = Policies.RetryOnConcurrency;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -34,7 +36,7 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
             if (booking.UserId != request.UserId)
                 throw new UnauthorizedDomainException("You are not the owner of this booking.");
 
-            booking.Cancel();
+            booking.Cancel(_timeProvider);
 
             // Явно помечаем все затронутые TicketType как изменённые
             foreach (var item in booking.Items)

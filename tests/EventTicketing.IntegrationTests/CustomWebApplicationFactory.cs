@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 using Respawn;
 using StackExchange.Redis;
 using System.Data.Common;
@@ -36,6 +37,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     private Respawner _respawner = null!;
     private DbConnection _dbConnection = null!;
 
+    public FakeTimeProvider TimeProvider { get; } = new FakeTimeProvider(DateTimeOffset.UtcNow);
+
     public HttpClient HttpClient { get; private set; } = null!;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -53,6 +56,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.UseNpgsql(_postgres.GetConnectionString())
                        .EnableSensitiveDataLogging()
                        .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information));
+
+            // Подменяем TimeProvider на контролируемый
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(TimeProvider);
 
             // Подменяем Redis на контейнерный
             services.AddStackExchangeRedisCache(options =>

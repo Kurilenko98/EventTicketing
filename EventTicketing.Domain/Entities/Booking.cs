@@ -13,14 +13,15 @@ namespace EventTicketing.Domain.Entities
         public DateTime ExpiresAt { get; private set; }  // для Pending броней
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
 
-        public Booking(Guid userId, DateTime expiresAt)
+        public Booking(Guid userId, DateTime expiresAt, DateTime createdAt)
         {
             Id = Guid.NewGuid();
             UserId = userId;
             Status = BookingStatus.Pending;
-            CreatedAt = DateTime.UtcNow;
+            CreatedAt = createdAt;
             ExpiresAt = expiresAt;
         }
+
 
         // Методы будут добавлены позже (Confirm, Cancel)
         private Booking() { }
@@ -34,18 +35,19 @@ namespace EventTicketing.Domain.Entities
             Items.Add(new BookingItem(ticketTypeId, quantity));
         }
 
-        public void Confirm()
+        public void Confirm(TimeProvider timeProvider)
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
-            if (ExpiresAt < DateTime.UtcNow)
+            if (timeProvider.GetUtcNow() > ExpiresAt)
                 throw new InvalidOperationException("Booking has expired.");
 
             Status = BookingStatus.Confirmed;
             GenerateTickets();
         }
 
-        public void Cancel()
+
+        public void Cancel(TimeProvider timeProvider)  // добавил параметр для единообразия, внутри не используется, но может пригодиться
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
@@ -60,7 +62,7 @@ namespace EventTicketing.Domain.Entities
             Status = BookingStatus.Cancelled;
         }
 
-        public void Expire()
+        public void Expire(TimeProvider timeProvider)  // теперь принимает провайдер, хотя проверка не требуется, но для симметрии
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
@@ -74,6 +76,7 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Expired;
         }
+
 
         private void GenerateTickets()
         {
@@ -98,7 +101,7 @@ namespace EventTicketing.Domain.Entities
         public Guid BookingId { get; private set; }
         public Booking Booking { get; private set; }
         public Guid TicketTypeId { get; private set; }
-        public TicketType TicketType { get; private set; }
+        public TicketType TicketType { get; internal set; }
         public int Quantity { get; private set; }
 
         public BookingItem(Guid ticketTypeId, int quantity)

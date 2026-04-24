@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authentication;
+﻿using EventTicketing.Domain.Constants;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.IdentityModel.Tokens.Jwt;
@@ -29,7 +30,7 @@ public class TestAuthHandler : AuthenticationHandler<AuthenticationSchemeOptions
             userId = Guid.NewGuid().ToString();
 
         // Roles
-        var roles = new List<string> { "Customer" };
+        var roles = new List<string> { Roles.Customer };
         if (Request.Headers.TryGetValue("X-Roles", out var rolesHeader))
             roles = rolesHeader.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries).Select(r => r.Trim()).ToList();
 

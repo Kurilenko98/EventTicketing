@@ -3,135 +3,120 @@ using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using System;
 using System.Linq;
-using System.Reflection;
+using Microsoft.Extensions.Time.Testing;
 
-namespace EventTicketing.UnitTests.Domain
+namespace EventTicketing.Domain.UnitTests;
+
+public class BookingTests
 {
-    public class BookingTests
+    private readonly FakeTimeProvider _timeProvider;
+
+    public BookingTests()
     {
-        private void SetTicketType(BookingItem item, TicketType ticketType)
-        {
-            var property = typeof(BookingItem).GetProperty(nameof(BookingItem.TicketType), BindingFlags.Public | BindingFlags.Instance);
-            if (property != null && property.CanWrite)
-            {
-                property.SetValue(item, ticketType);
-            }
-            else
-            {
-                // Альтернатива: использовать поле, если свойство read-only
-                var field = typeof(BookingItem).GetField("<TicketType>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance);
-                field?.SetValue(item, ticketType);
-            }
-        }
+        _timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
+    }
 
-        [Fact]
-        public void Confirm_WhenPendingAndNotExpired_ChangesStatusAndGeneratesTickets()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            ticketType.TryReserve(2);
+    [Fact]
+    public void Confirm_WhenPendingAndNotExpired_ChangesStatusAndGeneratesTickets()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        ticketType.TryReserve(2);
 
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
-            booking.AddItem(ticketType.Id, 2);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        booking.AddItem(ticketType.Id, 2);
+        booking.Items.First().TicketType = ticketType; // internal set
 
-            // Act
-            booking.Confirm();
+        // Act
+        booking.Confirm(_timeProvider);
 
-            // Assert
-            Assert.Equal(BookingStatus.Confirmed, booking.Status);
-            Assert.Equal(2, booking.Tickets.Count);
-            Assert.All(booking.Tickets, t => Assert.Equal(ticketType.Id, t.TicketTypeId));
-            Assert.All(booking.Tickets, t => Assert.Equal(booking.Id, t.BookingId));
-        }
+        // Assert
+        Assert.Equal(BookingStatus.Confirmed, booking.Status);
+        Assert.Equal(2, booking.Tickets.Count);
+        Assert.All(booking.Tickets, t => Assert.Equal(ticketType.Id, t.TicketTypeId));
+        Assert.All(booking.Tickets, t => Assert.Equal(booking.Id, t.BookingId));
+    }
 
-        [Fact]
-        public void Confirm_WhenExpired_ThrowsInvalidOperationException()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-1));
-            booking.AddItem(ticketType.Id, 1);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
+    [Fact]
+    public void Confirm_WhenExpired_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(-1).UtcDateTime, _timeProvider.GetUtcNow().AddMinutes(-10).UtcDateTime);
+        booking.AddItem(ticketType.Id, 1);
+        booking.Items.First().TicketType = ticketType;
 
-            // Act & Assert
-            Assert.Throws<InvalidOperationException>(() => booking.Confirm());
-        }
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider));
+    }
 
-        [Fact]
-        public void Confirm_WhenAlreadyConfirmed_ThrowsInvalidOperationException()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
-            booking.AddItem(ticketType.Id, 1);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
-            booking.Confirm();
+    [Fact]
+    public void Confirm_WhenAlreadyConfirmed_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        booking.AddItem(ticketType.Id, 1);
+        booking.Items.First().TicketType = ticketType;
+        booking.Confirm(_timeProvider); // подтверждаем
 
-            // Act & Assert
-            Assert.Throws<InvalidOperationException>(() => booking.Confirm());
-        }
+        // Act & Assert
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider));
+    }
 
-        [Fact]
-        public void Cancel_WhenPending_ReturnsQuantitiesAndChangesStatus()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            ticketType.TryReserve(2); // уменьшили до 8
+    [Fact]
+    public void Cancel_WhenPending_ReturnsQuantitiesAndChangesStatus()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        ticketType.TryReserve(2);
 
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
-            booking.AddItem(ticketType.Id, 2);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        booking.AddItem(ticketType.Id, 2);
+        booking.Items.First().TicketType = ticketType;
 
-            // Act
-            booking.Cancel();
+        // Act
+        booking.Cancel(_timeProvider);
 
-            // Assert
-            Assert.Equal(BookingStatus.Cancelled, booking.Status);
-            Assert.Equal(10, ticketType.Remaining); // места вернулись
-        }
+        // Assert
+        Assert.Equal(BookingStatus.Cancelled, booking.Status);
+        Assert.Equal(10, ticketType.Remaining);
+    }
 
-        [Fact]
-        public void Cancel_WhenConfirmed_ReturnsQuantitiesAndChangesStatus()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            ticketType.TryReserve(2);
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(10));
-            booking.AddItem(ticketType.Id, 2);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
-            booking.Confirm(); // статус Confirmed, билеты сгенерированы
+    [Fact]
+    public void Cancel_WhenConfirmed_ReturnsQuantitiesAndChangesStatus()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        ticketType.TryReserve(2);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        booking.AddItem(ticketType.Id, 2);
+        booking.Items.First().TicketType = ticketType;
+        booking.Confirm(_timeProvider);
 
-            // Act
-            booking.Cancel();
+        // Act
+        booking.Cancel(_timeProvider);
 
-            // Assert
-            Assert.Equal(BookingStatus.Cancelled, booking.Status);
-            Assert.Equal(10, ticketType.Remaining); // места вернулись
-        }
+        // Assert
+        Assert.Equal(BookingStatus.Cancelled, booking.Status);
+        Assert.Equal(10, ticketType.Remaining);
+    }
 
-        [Fact]
-        public void Expire_WhenPending_ReturnsQuantitiesAndChangesStatusToExpired()
-        {
-            // Arrange
-            var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-            ticketType.TryReserve(2);
-            var booking = new Booking(Guid.NewGuid(), DateTime.UtcNow.AddMinutes(-1));
-            booking.AddItem(ticketType.Id, 2);
-            var item = booking.Items.First();
-            SetTicketType(item, ticketType);
+    [Fact]
+    public void Expire_WhenPending_ReturnsQuantitiesAndChangesStatusToExpired()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        ticketType.TryReserve(2);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(-1).UtcDateTime, _timeProvider.GetUtcNow().AddMinutes(-10).UtcDateTime);
+        booking.AddItem(ticketType.Id, 2);
+        booking.Items.First().TicketType = ticketType;
 
-            // Act
-            booking.Expire();
+        // Act
+        booking.Expire(_timeProvider);
 
-            // Assert
-            Assert.Equal(BookingStatus.Expired, booking.Status);
-            Assert.Equal(10, ticketType.Remaining);
-        }
+        // Assert
+        Assert.Equal(BookingStatus.Expired, booking.Status);
+        Assert.Equal(10, ticketType.Remaining);
     }
 }

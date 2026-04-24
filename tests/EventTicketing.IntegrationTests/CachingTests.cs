@@ -2,6 +2,7 @@
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.IntegrationTests.Builders;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
@@ -17,12 +18,14 @@ public class CachingTests : IntegrationTestBase
     [Fact]
     public async Task EventDetailsCache_InvalidatesOnUpdate()
     {
-        // Arrange
         var organizerId = Guid.NewGuid();
 
-        var ev = new Event("Cached Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc", organizerId);
-        var ticketType = new TicketType("Standard", 100, 10, ev.Id);
-        ev.TicketTypes.Add(ticketType);
+        var ev = new EventBuilder(TimeProvider)
+            .WithTitle("Cached Event")
+            .WithOrganizer(organizerId)
+            .WithTicketType(tt => tt.WithName("Standard").WithPrice(100).WithQuantity(10))
+            .Build();
+        var ticketType = ev.TicketTypes.First();
 
         using (var scope = Services.CreateScope())
         {
@@ -31,18 +34,18 @@ public class CachingTests : IntegrationTestBase
             await db.SaveChangesAsync();
         }
 
-        // Первый запрос — должен закэшироваться
+        // Первый запрос
         var response1 = await Client.GetAsync($"/api/events/{ev.Id}");
         response1.EnsureSuccessStatusCode();
         var event1 = await response1.Content.ReadFromJsonAsync<EventDetailDto>();
         event1!.Title.Should().Be("Cached Event");
 
-        // Второй запрос — должен вернуться из кэша
+        // Второй запрос
         var response2 = await Client.GetAsync($"/api/events/{ev.Id}");
         var event2 = await response2.Content.ReadFromJsonAsync<EventDetailDto>();
         event2!.Title.Should().Be("Cached Event");
 
-        // Обновляем мероприятие через API
+        // Обновление через API
         var updateCommand = new UpdateEventCommand(
             ev.Id,
             "Updated Title",
@@ -52,7 +55,7 @@ public class CachingTests : IntegrationTestBase
             ev.Location,
             new List<TicketTypeUpdateInput>
             {
-            new TicketTypeUpdateInput(ticketType.Id, "VIP", 200, 5)
+                new TicketTypeUpdateInput(ticketType.Id, "VIP", 200, 5)
             });
 
         using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{ev.Id}")
@@ -69,14 +72,7 @@ public class CachingTests : IntegrationTestBase
             throw new Exception($"Update failed with status {updateResponse.StatusCode}: {errorContent}");
         }
 
-
-        // Для отладки можно раскомментировать
-        // var errorContent = await updateResponse.Content.ReadAsStringAsync();
-        // updateResponse.EnsureSuccessStatusCode();
-
-        updateResponse.EnsureSuccessStatusCode();
-
-        // Третий запрос — должен вернуть обновлённые данные (кэш сброшен)
+        // Третий запрос — кэш сброшен
         var response3 = await Client.GetAsync($"/api/events/{ev.Id}");
         var event3 = await response3.Content.ReadFromJsonAsync<EventDetailDto>();
         event3!.Title.Should().Be("Updated Title");
@@ -85,10 +81,7 @@ public class CachingTests : IntegrationTestBase
     [Fact]
     public async Task GetEvents_WithInvalidPagination_ReturnsBadRequest()
     {
-        // Act
         var response = await Client.GetAsync("/api/events?pageNumber=0&pageSize=10");
-
-        // Assert
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var content = await response.Content.ReadAsStringAsync();
         content.Should().Contain("Page number must be greater than or equal to 1.");

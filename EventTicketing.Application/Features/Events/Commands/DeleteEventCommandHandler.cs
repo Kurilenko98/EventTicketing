@@ -4,6 +4,7 @@ using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using EventTicketing.Application.Common.Constants;
+using EventTicketing.Domain.Constants;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
@@ -32,7 +33,7 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
             throw new EntityNotFoundException(nameof(Event), request.Id);
 
         // Проверка прав
-        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole(Roles.Admin))
             throw new UnauthorizedDomainException("You do not have permission to delete this event.");
 
         // Проверяем, есть ли бронирования для этого мероприятия

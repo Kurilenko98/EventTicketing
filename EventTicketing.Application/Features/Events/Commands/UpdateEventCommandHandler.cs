@@ -1,9 +1,10 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Constants;
+using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using EventTicketing.Application.Common.Constants;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
@@ -33,7 +34,7 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
             throw new EntityNotFoundException(nameof(Event), request.Id);
 
         // Проверка прав: только организатор или администратор
-        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole("Admin"))
+        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole(Roles.Admin))
             throw new UnauthorizedDomainException("You do not have permission to update this event.");
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);

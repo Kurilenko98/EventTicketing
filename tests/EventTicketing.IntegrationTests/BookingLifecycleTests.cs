@@ -2,6 +2,7 @@
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -21,15 +22,13 @@ public class BookingLifecycleTests : IntegrationTestBase
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var ev = new Event("Test Event", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Location", Guid.NewGuid());
+        var ev = new EventBuilder(TimeProvider)
+            .WithTicketType(tt => tt.WithQuantity(totalQuantity))
+            .Build();
         db.Events.Add(ev);
         await db.SaveChangesAsync();
 
-        var ticketType = new TicketType("Standard", 100, totalQuantity, ev.Id);
-        db.TicketTypes.Add(ticketType);
-        await db.SaveChangesAsync();
-
-        return (ev.Id, ticketType.Id);
+        return (ev.Id, ev.TicketTypes.First().Id);
     }
 
     [Fact]
@@ -49,7 +48,7 @@ public class BookingLifecycleTests : IntegrationTestBase
         createResponse.EnsureSuccessStatusCode();
         var createResult = await createResponse.Content.ReadFromJsonAsync<CreateBookingResult>();
 
-        // 2. Проверка доступных мест (через изолированный DbContext)
+        // 2. Проверка доступных мест
         await ExecuteDbContextAsync(async db =>
         {
             var ticketType = await db.TicketTypes.FindAsync(ticketTypeId);

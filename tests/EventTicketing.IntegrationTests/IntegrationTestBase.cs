@@ -1,5 +1,6 @@
 ﻿using EventTicketing.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Xunit;
 
 namespace EventTicketing.IntegrationTests;
@@ -13,6 +14,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     protected readonly CustomWebApplicationFactory Factory;
     protected readonly HttpClient Client;
     protected readonly IServiceProvider Services;
+    protected FakeTimeProvider TimeProvider => Factory.TimeProvider;
 
     protected IntegrationTestBase(CustomWebApplicationFactory factory)
     {

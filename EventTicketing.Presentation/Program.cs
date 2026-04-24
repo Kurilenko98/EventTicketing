@@ -73,6 +73,9 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 builder.Services.AddHttpContextAccessor();
+
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddApplication();

@@ -16,11 +16,13 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 {
     private readonly IApplicationDbContext _context;
     private readonly IAsyncPolicy _retryPolicy;
+    private readonly TimeProvider _timeProvider;
 
-    public ConfirmBookingCommandHandler(IApplicationDbContext context)
+    public ConfirmBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     {
         _context = context;
         _retryPolicy = Policies.RetryOnConcurrency;
+        _timeProvider = timeProvider;
     }
 
     public async Task<ConfirmBookingResult> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
@@ -42,7 +44,7 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             if (booking.Status == BookingStatus.Confirmed)
                 return new ConfirmBookingResult(booking.Tickets.Select(t => t.TicketNumber).ToList());
 
-            booking.Confirm();
+            booking.Confirm(_timeProvider);
 
             _context.Entry(booking).State = EntityState.Modified;
             foreach (var ticket in booking.Tickets)

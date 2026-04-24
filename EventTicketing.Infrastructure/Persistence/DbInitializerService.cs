@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -41,7 +42,7 @@ public class DbInitializerService : IDbInitializer
         }
 
         // Создаём роли
-        string[] roles = { "Admin", "Organizer", "Customer" };
+        string[] roles = { Roles.Admin, Roles.Organizer, Roles.Customer };
         foreach (var role in roles)
         {
             if (!await _roleManager.RoleExistsAsync(role))
@@ -72,7 +73,7 @@ public class DbInitializerService : IDbInitializer
             var result = await _userManager.CreateAsync(adminUser, "Admin123!");
             if (result.Succeeded)
             {
-                await _userManager.AddToRoleAsync(adminUser, "Admin");
+                await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
                 _logger.LogInformation("Администратор создан.");
             }
             else

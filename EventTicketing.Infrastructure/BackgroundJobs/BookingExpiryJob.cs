@@ -12,12 +12,14 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<BookingExpiryJob> _logger;
         private readonly IAsyncPolicy _retryPolicy;
+        private readonly TimeProvider _timeProvider;
 
-        public BookingExpiryJob(IServiceProvider serviceProvider, ILogger<BookingExpiryJob> logger)
+        public BookingExpiryJob(IServiceProvider serviceProvider, ILogger<BookingExpiryJob> logger, TimeProvider timeProvider)
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
             _retryPolicy = Policies.RetryOnConcurrency;
+            _timeProvider = timeProvider;
         }
 
         public async Task ProcessExpiredBookingsAsync()
@@ -33,7 +35,7 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
                 var expiredBookings = await context.Bookings
                     .Include(b => b.Items)
                         .ThenInclude(i => i.TicketType)
-                    .Where(b => b.Status == Domain.Enums.BookingStatus.Pending && b.ExpiresAt < DateTime.UtcNow)
+                    .Where(b => b.Status == Domain.Enums.BookingStatus.Pending && b.ExpiresAt < _timeProvider.GetUtcNow())
                     .Take(batchSize)
                     .ToListAsync();
 
@@ -51,7 +53,7 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
                     {
                         await _retryPolicy.ExecuteAsync(async () =>
                         {
-                            booking.Expire();
+                            booking.Expire(_timeProvider);
 
                             foreach (var item in booking.Items)
                             {

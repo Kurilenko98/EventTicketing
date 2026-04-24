@@ -1,4 +1,5 @@
-﻿using Hangfire.Dashboard;
+﻿using EventTicketing.Domain.Constants;
+using Hangfire.Dashboard;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,7 @@ namespace EventTicketing.Infrastructure.Auth
                 return false;
 
             // Проверяем наличие роли Admin
-            return httpContext.User.IsInRole("Admin");
+            return httpContext.User.IsInRole(Roles.Admin);
         }
     }
 

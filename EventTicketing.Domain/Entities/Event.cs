@@ -18,7 +18,7 @@ namespace EventTicketing.Domain.Entities
         public ICollection<TicketType> TicketTypes { get; private set; } = new List<TicketType>();
 
         // Конструктор с OrganizerId
-        public Event(string title, string description, DateTime startDate, DateTime endDate, string location, Guid organizerId)
+        public Event(string title, string description, DateTime startDate, DateTime endDate, string location, Guid organizerId, DateTime createdAt)
         {
             Id = Guid.NewGuid();
             Title = title;
@@ -27,7 +27,7 @@ namespace EventTicketing.Domain.Entities
             EndDate = endDate;
             Location = location;
             OrganizerId = organizerId;
-            CreatedAt = DateTime.UtcNow;
+            CreatedAt = createdAt;
         }
 
         private Event() { }

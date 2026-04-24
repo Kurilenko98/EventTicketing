@@ -1,8 +1,9 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Features.Bookings.Commands;
+using EventTicketing.Application.Features.Bookings.Queries;
+using EventTicketing.Domain.Constants;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Application.Features.Bookings.Queries;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 
@@ -71,7 +72,7 @@ namespace EventTicketing.Presentation.Controllers
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
             var currentUserId = GetCurrentUserId();
-            var isAdminOrOrganizer = User.IsInRole("Admin") || User.IsInRole("Organizer");
+            var isAdminOrOrganizer = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Organizer);
 
             if (currentUserId != userId && !isAdminOrOrganizer)
                 return Forbid();
