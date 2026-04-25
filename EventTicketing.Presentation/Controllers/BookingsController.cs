@@ -72,9 +72,9 @@ namespace EventTicketing.Presentation.Controllers
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
             var currentUserId = GetCurrentUserId();
-            var isAdminOrOrganizer = User.IsInRole(Roles.Admin) || User.IsInRole(Roles.Organizer);
+            var isAdmin = User.IsInRole(Roles.Admin);
 
-            if (currentUserId != userId && !isAdminOrOrganizer)
+            if (currentUserId != userId && !isAdmin)
                 return Forbid();
 
             var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));

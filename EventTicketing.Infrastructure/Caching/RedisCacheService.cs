@@ -39,9 +39,15 @@ public class RedisCacheService : ICacheService
 
     public async Task RemoveByPatternAsync(string pattern, CancellationToken cancellationToken = default)
     {
-        var server = _redisConnection.GetServer(_redisConnection.GetEndPoints().First());
-        var keys = server.Keys(pattern: pattern).ToArray();
-        if (keys.Any())
-            await _redisConnection.GetDatabase().KeyDeleteAsync(keys);
+        var endpoints = _redisConnection.GetEndPoints();
+        foreach (var endpoint in endpoints)
+        {
+            var server = _redisConnection.GetServer(endpoint);
+            await foreach (var key in server.KeysAsync(pattern: pattern))
+            {
+                await _redisConnection.GetDatabase().KeyDeleteAsync(key);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+        }
     }
 }
