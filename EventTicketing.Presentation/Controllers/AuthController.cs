@@ -1,6 +1,8 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Models.Auth;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Identity;
+using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,21 +15,29 @@ namespace EventTicketing.Presentation.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IJwtTokenGenerator _jwtTokenGenerator;
+        private readonly IValidator<RegisterModel> _registerValidator;
+        private readonly IValidator<LoginModel> _loginValidator;
 
         public AuthController(
             UserManager<ApplicationUser> userManager,
             SignInManager<ApplicationUser> signInManager,
-            IJwtTokenGenerator jwtTokenGenerator)
+            IJwtTokenGenerator jwtTokenGenerator,
+            IValidator<RegisterModel> registerValidator,
+            IValidator<LoginModel> loginValidator)
         {
             _userManager = userManager;
             _signInManager = signInManager;
             _jwtTokenGenerator = jwtTokenGenerator;
+            _registerValidator = registerValidator;
+            _loginValidator = loginValidator;
         }
 
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterModel model)
         {
-            if (!ModelState.IsValid) return BadRequest(ModelState);
+            var validationResult = _registerValidator.Validate(model);
+            if (!validationResult.IsValid)
+                return BadRequest(validationResult.Errors);
 
             var user = new ApplicationUser
             {
@@ -41,13 +51,16 @@ namespace EventTicketing.Presentation.Controllers
                 return BadRequest(result.Errors);
 
             await _userManager.AddToRoleAsync(user, Roles.Customer);
-
             return Ok(new { message = "User registered successfully" });
         }
 
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginModel model)
         {
+            var validationResult = _loginValidator.Validate(model);
+            if (!validationResult.IsValid)
+                return BadRequest(validationResult.Errors);
+
             var user = await _userManager.FindByEmailAsync(model.Email);
             if (user == null) return Unauthorized("Invalid credentials");
 
@@ -58,18 +71,5 @@ namespace EventTicketing.Presentation.Controllers
             var token = _jwtTokenGenerator.GenerateToken(user, roles);
             return Ok(new { token });
         }
-    }
-
-    public class RegisterModel
-    {
-        public string Email { get; set; }
-        public string Password { get; set; }
-        public string FullName { get; set; }
-    }
-
-    public class LoginModel
-    {
-        public string Email { get; set; }
-        public string Password { get; set; }
     }
 }

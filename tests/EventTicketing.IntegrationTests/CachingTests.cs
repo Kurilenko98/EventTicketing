@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
+using EventTicketing.Domain.Constants;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -63,7 +64,7 @@ public class CachingTests : IntegrationTestBase
             Content = JsonContent.Create(updateCommand)
         };
         updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
-        updateRequest.Headers.Add("X-Roles", "Organizer");
+        updateRequest.Headers.Add("X-Roles", Roles.Organizer);
 
         var updateResponse = await Client.SendAsync(updateRequest);
         if (!updateResponse.IsSuccessStatusCode)
