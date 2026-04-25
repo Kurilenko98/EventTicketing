@@ -76,7 +76,7 @@ public class BookingTests
         booking.Items.First().TicketType = ticketType;
 
         // Act
-        booking.Cancel(_timeProvider);
+        booking.Cancel();
 
         // Assert
         Assert.Equal(BookingStatus.Cancelled, booking.Status);
@@ -95,7 +95,7 @@ public class BookingTests
         booking.Confirm(_timeProvider);
 
         // Act
-        booking.Cancel(_timeProvider);
+        booking.Cancel();
 
         // Assert
         Assert.Equal(BookingStatus.Cancelled, booking.Status);
@@ -113,7 +113,7 @@ public class BookingTests
         booking.Items.First().TicketType = ticketType;
 
         // Act
-        booking.Expire(_timeProvider);
+        booking.Expire();
 
         // Assert
         Assert.Equal(BookingStatus.Expired, booking.Status);

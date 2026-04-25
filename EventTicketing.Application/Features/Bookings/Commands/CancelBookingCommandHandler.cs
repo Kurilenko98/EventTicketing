@@ -46,7 +46,7 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
             // Получаем EventId до отмены, так как после Cancel навигация может быть недоступна (хотя она остаётся)
             var eventId = booking.Items.FirstOrDefault()?.TicketType?.Event?.Id;
 
-            booking.Cancel(_timeProvider);
+            booking.Cancel();
 
             // Явно помечаем все затронутые TicketType как изменённые
             foreach (var item in booking.Items)

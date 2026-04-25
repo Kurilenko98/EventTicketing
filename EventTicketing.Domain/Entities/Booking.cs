@@ -47,7 +47,7 @@ namespace EventTicketing.Domain.Entities
         }
 
 
-        public void Cancel(TimeProvider timeProvider)  // добавил параметр для единообразия, внутри не используется, но может пригодиться
+        public void Cancel()
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
@@ -62,7 +62,7 @@ namespace EventTicketing.Domain.Entities
             Status = BookingStatus.Cancelled;
         }
 
-        public void Expire(TimeProvider timeProvider)  // теперь принимает провайдер, хотя проверка не требуется, но для симметрии
+        public void Expire()
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");

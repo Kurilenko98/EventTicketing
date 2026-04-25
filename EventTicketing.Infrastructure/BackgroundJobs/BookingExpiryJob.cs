@@ -72,7 +72,7 @@ namespace EventTicketing.Infrastructure.BackgroundJobs
                                     return;
                                 }
 
-                                booking.Expire(_timeProvider);
+                                booking.Expire();
 
                                 foreach (var item in booking.Items)
                                 {
