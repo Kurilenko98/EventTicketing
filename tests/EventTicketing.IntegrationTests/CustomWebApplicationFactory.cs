@@ -1,4 +1,5 @@
-﻿using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Infrastructure.BackgroundJobs;
+using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
 using EventTicketing.Presentation;
 using Microsoft.AspNetCore.Authentication;
@@ -80,6 +81,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
             })
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
+            services.AddTransient<OutboxProcessorJob>();
         });
     }
 

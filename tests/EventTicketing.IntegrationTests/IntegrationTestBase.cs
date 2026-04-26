@@ -1,4 +1,7 @@
-﻿using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
+using EventTicketing.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -22,6 +25,7 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         Client = factory.HttpClient;
         Services = factory.Services.CreateScope().ServiceProvider;
     }
+
     protected async Task ExecuteDbContextAsync(Func<AppDbContext, Task> action)
     {
         using var scope = Factory.Services.CreateScope();
@@ -35,7 +39,15 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         return await action(dbContext);
     }
-    public virtual Task InitializeAsync() => Factory.ResetDatabaseAsync();
+
+    public virtual async Task InitializeAsync()
+    {
+        await Factory.ResetDatabaseAsync();
+        using var scope = Factory.Services.CreateScope();
+        var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+        await initializer.SeedRolesAsync();
+    }
+
 
     public virtual Task DisposeAsync() => Task.CompletedTask;
 }

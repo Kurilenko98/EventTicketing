@@ -9,6 +9,7 @@ namespace EventTicketing.Application.Common.Interfaces
     public interface IDbInitializer
     {
         Task InitializeAsync(CancellationToken cancellationToken = default);
+        Task SeedRolesAsync();
     }
 
 }

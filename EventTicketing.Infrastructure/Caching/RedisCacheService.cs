@@ -39,11 +39,14 @@ public class RedisCacheService : ICacheService
 
     public async Task RemoveByPatternAsync(string pattern, CancellationToken cancellationToken = default)
     {
+        // Префикс '*' гарантирует удаление ключей независимо от InstanceName IDistributedCache
+        var searchPattern = pattern.StartsWith("*") ? pattern : $"*{pattern}";
+
         var endpoints = _redisConnection.GetEndPoints();
         foreach (var endpoint in endpoints)
         {
             var server = _redisConnection.GetServer(endpoint);
-            await foreach (var key in server.KeysAsync(pattern: pattern))
+            await foreach (var key in server.KeysAsync(pattern: searchPattern))
             {
                 await _redisConnection.GetDatabase().KeyDeleteAsync(key);
             }

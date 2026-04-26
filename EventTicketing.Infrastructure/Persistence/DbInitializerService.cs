@@ -29,19 +29,23 @@ public class DbInitializerService : IDbInitializer
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
-        // Применяем миграции
         try
         {
             await _dbContext.Database.MigrateAsync(cancellationToken);
-            _logger.LogInformation("Миграции применены успешно.");
+            _logger.LogInformation("Pending migrations applied.");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при применении миграций.");
+            _logger.LogError(ex, "An error occurred while migrating the database.");
             throw;
         }
 
-        // Создаём роли
+        await SeedRolesAsync();
+        await SeedAdminUserAsync();
+    }
+
+    public async Task SeedRolesAsync()
+    {
         string[] roles = { Roles.Admin, Roles.Organizer, Roles.Customer };
         foreach (var role in roles)
         {
@@ -50,15 +54,17 @@ public class DbInitializerService : IDbInitializer
                 var result = await _roleManager.CreateAsync(new IdentityRole<Guid>(role));
                 if (!result.Succeeded)
                 {
-                    var error = $"Не удалось создать роль {role}: {string.Join(", ", result.Errors.Select(e => e.Description))}";
+                    var error = $"Failed to create role {role}: {string.Join(", ", result.Errors.Select(e => e.Description))}";
                     _logger.LogCritical(error);
                     throw new Exception(error);
                 }
-                _logger.LogInformation("Создана роль {Role}", role);
+                _logger.LogInformation("Created role {Role}", role);
             }
         }
+    }
 
-        // Создаём администратора
+    private async Task SeedAdminUserAsync()
+    {
         var adminEmail = "admin@example.com";
         var adminUser = await _userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
@@ -74,11 +80,11 @@ public class DbInitializerService : IDbInitializer
             if (result.Succeeded)
             {
                 await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
-                _logger.LogInformation("Администратор создан.");
+                _logger.LogInformation("Administrator user created.");
             }
             else
             {
-                var error = $"Не удалось создать администратора: {string.Join(", ", result.Errors.Select(e => e.Description))}";
+                var error = $"Failed to create admin user: {string.Join(", ", result.Errors.Select(e => e.Description))}";
                 _logger.LogCritical(error);
                 throw new Exception(error);
             }
