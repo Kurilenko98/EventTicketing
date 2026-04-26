@@ -35,6 +35,7 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
                 .Include(b => b.Items)
                     .ThenInclude(i => i.TicketType)
                         .ThenInclude(tt => tt.Event)
+                .Include(b => b.Tickets)   // ← добавляем загрузку билетов
                 .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
 
             if (booking == null)

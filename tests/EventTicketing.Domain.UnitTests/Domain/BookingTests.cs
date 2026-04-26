@@ -1,9 +1,10 @@
-﻿using Xunit;
-using EventTicketing.Domain.Entities;
+﻿using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
+using Microsoft.Extensions.Time.Testing;
 using System;
 using System.Linq;
-using Microsoft.Extensions.Time.Testing;
+using Xunit;
 
 namespace EventTicketing.Domain.UnitTests;
 
@@ -100,6 +101,7 @@ public class BookingTests
         // Assert
         Assert.Equal(BookingStatus.Cancelled, booking.Status);
         Assert.Equal(10, ticketType.Remaining);
+        Assert.All(booking.Tickets, t => Assert.Equal(TicketStatus.Refunded, t.Status));
     }
 
     [Fact]

@@ -1,6 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Enums;
 
 namespace EventTicketing.Domain.Entities
 {
@@ -12,6 +10,7 @@ namespace EventTicketing.Domain.Entities
         public DateTime CreatedAt { get; private set; }
         public DateTime ExpiresAt { get; private set; }  // для Pending броней
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
+        public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
         public Booking(Guid userId, DateTime expiresAt, DateTime createdAt)
         {
@@ -22,11 +21,7 @@ namespace EventTicketing.Domain.Entities
             ExpiresAt = expiresAt;
         }
 
-
-        // Методы будут добавлены позже (Confirm, Cancel)
         private Booking() { }
-
-        public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
         public void AddItem(Guid ticketTypeId, int quantity)
         {
@@ -46,17 +41,26 @@ namespace EventTicketing.Domain.Entities
             GenerateTickets();
         }
 
-
         public void Cancel()
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
 
+            // Освобождаем зарезервированные места
             foreach (var item in Items)
             {
                 if (item.TicketType == null)
                     throw new InvalidOperationException($"TicketType must be loaded for booking item {item.Id}.");
                 item.TicketType.Release(item.Quantity);
+            }
+
+            // Если бронь была подтверждена, аннулируем все билеты
+            if (Status == BookingStatus.Confirmed)
+            {
+                foreach (var ticket in Tickets)
+                {
+                    ticket.Refund();
+                }
             }
 
             Status = BookingStatus.Cancelled;
@@ -76,7 +80,6 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Expired;
         }
-
 
         private void GenerateTickets()
         {
@@ -112,7 +115,5 @@ namespace EventTicketing.Domain.Entities
         }
 
         private BookingItem() { }
-
-
     }
 }

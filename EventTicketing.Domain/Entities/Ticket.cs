@@ -1,13 +1,11 @@
-﻿using System;
-using EventTicketing.Domain.Enums;
-using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
 
 namespace EventTicketing.Domain.Entities
 {
     public class Ticket
     {
         public Guid Id { get; private set; }
-        public string TicketNumber { get; private set; }   // уникальный номер
+        public string TicketNumber { get; private set; }
         public Guid BookingId { get; private set; }
         public Booking Booking { get; private set; }
         public Guid TicketTypeId { get; private set; }
@@ -24,5 +22,12 @@ namespace EventTicketing.Domain.Entities
         }
 
         private Ticket() { }
+
+        internal void Refund()
+        {
+            if (Status != TicketStatus.Active)
+                throw new InvalidOperationException("Only active tickets can be refunded.");
+            Status = TicketStatus.Refunded;
+        }
     }
 }

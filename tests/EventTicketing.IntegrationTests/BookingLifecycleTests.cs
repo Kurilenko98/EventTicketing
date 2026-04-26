@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.Presentation.Controllers;
@@ -93,6 +94,15 @@ public class BookingLifecycleTests : IntegrationTestBase
 
             var booking = await db.Bookings.FindAsync(createResult.BookingId);
             booking!.Status.Should().Be(BookingStatus.Cancelled);
+        });
+        // Дополнительная проверка статуса билетов после отмены
+        await ExecuteDbContextAsync(async db =>
+        {
+            var tickets = await db.Tickets
+                .Where(t => t.BookingId == createResult.BookingId)
+                .ToListAsync();
+            tickets.Should().NotBeEmpty();
+            tickets.Should().OnlyContain(t => t.Status == TicketStatus.Refunded);
         });
     }
 }
