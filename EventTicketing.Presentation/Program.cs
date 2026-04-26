@@ -106,8 +106,9 @@ if (!app.Environment.IsEnvironment("Testing"))
         Authorization = new[] { new HangfireAuthorizationFilter() }
     });
 
+    // Явно передаем CancellationToken.None
     RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
-        job => job.ProcessExpiredBookingsAsync(),
+        job => job.ProcessExpiredBookingsAsync(CancellationToken.None),
         Cron.Minutely);
 
     RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
