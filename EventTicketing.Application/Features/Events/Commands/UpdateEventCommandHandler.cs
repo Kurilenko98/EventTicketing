@@ -33,27 +33,52 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
         if (ev == null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
 
-        // Проверка прав: только организатор или администратор
         if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole(Roles.Admin))
             throw new UnauthorizedDomainException("You do not have permission to update this event.");
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 
-        // Проверяем, существуют ли бронирования для этого мероприятия
-        var hasBookings = await _context.Set<BookingItem>()
-            .AnyAsync(bi => bi.TicketType.EventId == request.Id, cancellationToken);
+        // Smart Upsert типов билетов
+        var inputIds = request.TicketTypes
+            .Where(t => t.Id.HasValue)
+            .Select(t => t.Id!.Value)
+            .ToHashSet();
 
-        if (hasBookings)
+        // Удаляем типы, которых нет в запросе
+        var toRemove = ev.TicketTypes.Where(tt => !inputIds.Contains(tt.Id)).ToList();
+
+        if (toRemove.Any())
         {
-            throw new BusinessRuleViolationException("Cannot modify ticket types for an event that already has bookings.");
-        }
+            var idsToRemove = toRemove.Select(tt => tt.Id).ToList();
+            var hasBookings = await _context.Set<BookingItem>()
+                .AnyAsync(bi => idsToRemove.Contains(bi.TicketTypeId), cancellationToken);
 
-        _context.Set<TicketType>().RemoveRange(ev.TicketTypes);
+            if (hasBookings)
+                throw new BusinessRuleViolationException(
+                    "Cannot delete ticket types that have existing bookings. Consider updating them instead.");
+
+            _context.Set<TicketType>().RemoveRange(toRemove);
+        }
 
         foreach (var ttInput in request.TicketTypes)
         {
-            var ticketType = new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id);
-            _context.Set<TicketType>().Add(ticketType);
+            if (ttInput.Id.HasValue)
+            {
+                var existing = ev.TicketTypes.FirstOrDefault(t => t.Id == ttInput.Id.Value);
+                if (existing != null)
+                {
+                    existing.Update(ttInput.Name, ttInput.Price, ttInput.Quantity);
+                }
+                else
+                {
+                    throw new EntityNotFoundException(nameof(TicketType), ttInput.Id.Value);
+                }
+            }
+            else
+            {
+                var newTicketType = new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id);
+                _context.Set<TicketType>().Add(newTicketType);
+            }
         }
 
         await _context.SaveChangesAsync(cancellationToken);

@@ -1,14 +1,15 @@
 ﻿using EventTicketing.Application.Features.Events.Commands;
 using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
-using EventTicketing.Domain.Constants;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -86,5 +87,127 @@ public class CachingTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var content = await response.Content.ReadAsStringAsync();
         content.Should().Contain("Page number must be greater than or equal to 1.");
+    }
+    private async Task<(Guid EventId, Guid TicketTypeId)> CreateEventAndTicketType(int quantity, Guid organizerId)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var ev = new EventBuilder(TimeProvider)
+            .WithOrganizer(organizerId)
+            .WithTicketType(tt => tt.WithQuantity(quantity))
+            .Build();
+        db.Events.Add(ev);
+        await db.SaveChangesAsync();
+        return (ev.Id, ev.TicketTypes.First().Id);
+    }
+
+    [Fact]
+    public async Task UpdateEvent_WithExistingBookings_ShouldAllowUpdatingEventDetails()
+    {
+        var organizerId = Guid.NewGuid();
+        var (eventId, ticketTypeId) = await CreateEventAndTicketType(5, organizerId);
+
+        var userId = Guid.NewGuid();
+        var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
+        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(createRequest)
+        };
+        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        var createResponse = await Client.SendAsync(createHttpRequest);
+        createResponse.EnsureSuccessStatusCode();
+
+        var updateCommand = new UpdateEventCommand(
+            eventId, "Updated Title", "Updated Description",
+            DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Updated Location",
+            new List<TicketTypeUpdateInput>
+            {
+            new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 5)
+            });
+
+        using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
+        {
+            Content = JsonContent.Create(updateCommand)
+        };
+        updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
+        updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+
+        var updateResponse = await Client.SendAsync(updateRequest);
+        updateResponse.EnsureSuccessStatusCode();
+
+        var response = await Client.GetAsync($"/api/events/{eventId}");
+        var eventDto = await response.Content.ReadFromJsonAsync<EventDetailDto>();
+        eventDto!.Title.Should().Be("Updated Title");
+        eventDto.TicketTypes.Should().ContainSingle(tt => tt.Name == "Standard");
+    }
+
+    [Fact]
+    public async Task UpdateEvent_DeletingTicketTypeWithBookings_ShouldThrowBusinessRuleViolation()
+    {
+        var organizerId = Guid.NewGuid();
+        var (eventId, ticketTypeId) = await CreateEventAndTicketType(5, organizerId);
+
+        var userId = Guid.NewGuid();
+        var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
+        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(createRequest)
+        };
+        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        await Client.SendAsync(createHttpRequest);
+
+        var updateCommand = new UpdateEventCommand(
+            eventId, "Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
+            new List<TicketTypeUpdateInput>());
+
+        using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
+        {
+            Content = JsonContent.Create(updateCommand)
+        };
+        updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
+        updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+
+        var updateResponse = await Client.SendAsync(updateRequest);
+        updateResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var content = await updateResponse.Content.ReadAsStringAsync();
+        content.Should().Contain("Cannot delete ticket types that have existing bookings");
+    }
+
+    [Fact]
+    public async Task UpdateEvent_ChangingQuantity_RecalculatesRemainingCorrectly()
+    {
+        var organizerId = Guid.NewGuid();
+        var (eventId, ticketTypeId) = await CreateEventAndTicketType(10, organizerId);
+
+        var userId = Guid.NewGuid();
+        var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
+        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(createRequest)
+        };
+        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        await Client.SendAsync(createHttpRequest);
+
+        var updateCommand = new UpdateEventCommand(
+            eventId, "New Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
+            new List<TicketTypeUpdateInput>
+            {
+            new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 15)
+            });
+        using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
+        {
+            Content = JsonContent.Create(updateCommand)
+        };
+        updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
+        updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        updateResponse.EnsureSuccessStatusCode();
+
+        await ExecuteDbContextAsync(async db =>
+        {
+            var tt = await db.TicketTypes.FindAsync(ticketTypeId);
+            tt!.Quantity.Should().Be(15);
+            tt!.Remaining.Should().Be(13);
+        });
     }
 }
