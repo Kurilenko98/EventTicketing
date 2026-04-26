@@ -46,7 +46,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         var command = new ConfirmBookingCommand(bookingId, userId);
 
-        // Act
+        // Первое подтверждение
         ConfirmBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
         {
@@ -54,7 +54,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             result = await mediator.Send(command, CancellationToken.None);
         }
 
-        // Assert
+        // Проверка после первого подтверждения
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -64,8 +64,23 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             booking.Status.Should().Be(BookingStatus.Confirmed);
             booking.Tickets.Should().HaveCount(2);
             result.TicketNumbers.Should().HaveCount(2);
-            var outbox = await db.OutboxMessages.CountAsync(m => m.Type.Contains("BookingConfirmedEvent"));
-            outbox.Should().Be(1);
+            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type.Contains("BookingConfirmedEvent"));
+            outboxCount.Should().Be(1);
+        }
+
+        // Второе подтверждение (идемпотентность)
+        using (var actScope = Factory.Services.CreateScope())
+        {
+            var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
+            await mediator.Send(command, CancellationToken.None);
+        }
+
+        // После второго подтверждения outbox‑сообщений по‑прежнему одно
+        using (var assertScope = Factory.Services.CreateScope())
+        {
+            var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type.Contains("BookingConfirmedEvent"));
+            outboxCount.Should().Be(1, "outbox message should be created only once");
         }
     }
 }

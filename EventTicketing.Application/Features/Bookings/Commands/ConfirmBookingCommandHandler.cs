@@ -41,27 +41,28 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             if (booking.UserId != request.UserId)
                 throw new UnauthorizedDomainException("You are not the owner of this booking.");
 
-            if (booking.Status == BookingStatus.Confirmed)
-                return new ConfirmBookingResult(booking.Tickets.Select(t => t.TicketNumber).ToList());
+            bool wasAlreadyConfirmed = booking.Status == BookingStatus.Confirmed;
 
-            booking.Confirm(_timeProvider);
-
-            _context.Entry(booking).State = EntityState.Modified;
-            foreach (var ticket in booking.Tickets)
+            if (!wasAlreadyConfirmed)
             {
-                _context.Set<Ticket>().Add(ticket);
-            }
+                booking.Confirm(_timeProvider);
 
-            // === Outbox: добавляем событие BookingConfirmedEvent ===
-            var @event = new BookingConfirmedEvent(
-                booking.Id,
-                booking.UserId,
-                booking.Tickets.Select(t => t.Id).ToList());
-            var outboxMessage = new OutboxMessage(
-                typeof(BookingConfirmedEvent).FullName!,
-                JsonSerializer.Serialize(@event));
-            _context.Set<OutboxMessage>().Add(outboxMessage);
-            // =====================================================
+                _context.Entry(booking).State = EntityState.Modified;
+                foreach (var ticket in booking.Tickets)
+                {
+                    _context.Set<Ticket>().Add(ticket);
+                }
+
+                // Outbox сообщение создаётся только при первом подтверждении
+                var @event = new BookingConfirmedEvent(
+                    booking.Id,
+                    booking.UserId,
+                    booking.Tickets.Select(t => t.Id).ToList());
+                var outboxMessage = new OutboxMessage(
+                    typeof(BookingConfirmedEvent).FullName!,
+                    JsonSerializer.Serialize(@event));
+                _context.Set<OutboxMessage>().Add(outboxMessage);
+            }
 
             await _context.SaveChangesAsync(ct);
 
