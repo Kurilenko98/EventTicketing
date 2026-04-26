@@ -25,7 +25,6 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     {
         return await _retryPolicy.ExecuteAsync(async (ct) =>
         {
-            // Загружаем мероприятие для проверки даты
             var ev = await _context.Set<Event>()
                 .FirstOrDefaultAsync(e => e.Id == request.EventId, ct);
 
@@ -47,7 +46,6 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             _context.Entry(ticketType).State = EntityState.Modified;
 
             var now = _timeProvider.GetUtcNow().UtcDateTime;
-
             var expiresAt = now.AddMinutes(10);
             var booking = new Booking(request.UserId, expiresAt, now);
             booking.AddItem(request.TicketTypeId, request.Quantity);
