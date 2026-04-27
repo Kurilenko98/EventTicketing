@@ -1,9 +1,13 @@
-﻿using EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Common;
+using EventTicketing.Domain.Enums;
+using EventTicketing.Domain.Events;
 
 namespace EventTicketing.Domain.Entities
 {
-    public class Booking
+    public class Booking : IHasDomainEvents
     {
+        private readonly List<object> _domainEvents = new();
+
         public Guid Id { get; private set; }
         public Guid UserId { get; private set; }
         public BookingStatus Status { get; private set; }
@@ -12,7 +16,8 @@ namespace EventTicketing.Domain.Entities
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
         public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
-        // Конструктор для создания новой брони (только userId + TimeProvider)
+        public IReadOnlyCollection<object> DomainEvents => _domainEvents.AsReadOnly();
+
         public Booking(Guid userId, TimeProvider timeProvider)
         {
             Id = Guid.NewGuid();
@@ -20,16 +25,6 @@ namespace EventTicketing.Domain.Entities
             Status = BookingStatus.Pending;
             CreatedAt = timeProvider.GetUtcNow();
             ExpiresAt = CreatedAt.AddMinutes(10);
-        }
-
-        // Конструктор для восстановления из БД (без TimeProvider)
-        private Booking(Guid id, Guid userId, BookingStatus status, DateTimeOffset createdAt, DateTimeOffset expiresAt)
-        {
-            Id = id;
-            UserId = userId;
-            Status = status;
-            CreatedAt = createdAt;
-            ExpiresAt = expiresAt;
         }
 
         private Booking() { }
@@ -50,6 +45,8 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Confirmed;
             GenerateTickets();
+
+            _domainEvents.Add(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
         }
 
         public void Cancel()
@@ -73,6 +70,9 @@ namespace EventTicketing.Domain.Entities
             }
 
             Status = BookingStatus.Cancelled;
+
+            // Если нужно сообщать об отмене — добавить событие
+            // _domainEvents.Add(new BookingCancelledEvent(Id, UserId));
         }
 
         public void Expire()
@@ -89,6 +89,8 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Expired;
         }
+
+        public void ClearDomainEvents() => _domainEvents.Clear();
 
         private void GenerateTickets()
         {

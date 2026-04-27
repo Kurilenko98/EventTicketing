@@ -9,8 +9,10 @@ public class UpdateEventCommandValidator : AbstractValidator<UpdateEventCommand>
         RuleFor(x => x.Id).NotEmpty();
         RuleFor(x => x.Title).NotEmpty().MaximumLength(200);
         RuleFor(x => x.Description).MaximumLength(2000);
-        RuleFor(x => x.StartDate).GreaterThan(DateTime.UtcNow).WithMessage("Start date must be in the future.");
-        RuleFor(x => x.EndDate).GreaterThan(x => x.StartDate).WithMessage("End date must be after start date.");
+        // Для обновления больше не требуем, чтобы дата начала была в будущем
+        RuleFor(x => x.EndDate)
+            .GreaterThan(x => x.StartDate)
+            .WithMessage("End date must be after start date.");
         RuleFor(x => x.Location).NotEmpty().MaximumLength(200);
         RuleFor(x => x.TicketTypes).NotEmpty();
         RuleForEach(x => x.TicketTypes).ChildRules(ticketType =>
