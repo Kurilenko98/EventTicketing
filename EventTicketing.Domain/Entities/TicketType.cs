@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations;
 using EventTicketing.Domain.Exceptions;
 
 namespace EventTicketing.Domain.Entities
@@ -15,7 +14,7 @@ namespace EventTicketing.Domain.Entities
         public Guid EventId { get; private set; }
         public Event Event { get; private set; }
 
-        [Timestamp]
+        // Concurrency token managed by Fluent API (Npgsql xmin)
         public uint xmin { get; private set; }
 
         public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
