@@ -1,11 +1,12 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Domain.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Persistence
 {
@@ -14,6 +15,7 @@ namespace EventTicketing.Infrastructure.Persistence
         public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
         {
         }
+
         public DbSet<Event> Events { get; set; }
         public DbSet<TicketType> TicketTypes { get; set; }
         public DbSet<Booking> Bookings { get; set; }
@@ -21,15 +23,44 @@ namespace EventTicketing.Infrastructure.Persistence
         public DbSet<Ticket> Tickets { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
 
-        // Здесь позже добавятся остальные DbSet 
-        protected override void OnModelCreating(ModelBuilder builder)
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            // Извлекаем все доменные события из отслеживаемых сущностей
+            var domainEntities = ChangeTracker
+                .Entries<IHasDomainEvents>()
+                .Where(e => e.Entity.DomainEvents.Count > 0)
+                .ToList();
+
+            var outboxMessages = new List<OutboxMessage>();
+
+            foreach (var entry in domainEntities)
+            {
+                var events = entry.Entity.DomainEvents.ToList();
+                entry.Entity.ClearDomainEvents();
+
+                foreach (var domainEvent in events)
+                {
+                    var outboxMessage = new OutboxMessage(
+                        domainEvent.GetType().FullName!,
+                        JsonSerializer.Serialize(domainEvent, domainEvent.GetType())
+                    );
+                    outboxMessages.Add(outboxMessage);
+                }
+            }
+
+            if (outboxMessages.Count > 0)
+            {
+                await OutboxMessages.AddRangeAsync(outboxMessages, cancellationToken);
+            }
+
+            return await base.SaveChangesAsync(cancellationToken);
+        }
+
+protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.HasDefaultSchema("public");
-
             base.OnModelCreating(builder);
 
-            // Конфигурация Event
-            // Event
             builder.Entity<Event>(entity =>
             {
                 entity.HasKey(e => e.Id);
@@ -37,20 +68,14 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(e => e.Description).HasMaxLength(2000);
                 entity.Property(e => e.Location).IsRequired().HasMaxLength(200);
                 entity.Property(e => e.OrganizerId).IsRequired();
-
-
-                // Индексы
                 entity.HasIndex(e => e.StartDate).HasDatabaseName("IX_Events_StartDate");
                 entity.HasIndex(e => e.OrganizerId).HasDatabaseName("IX_Events_OrganizerId");
-
                 entity.HasMany(e => e.TicketTypes)
                       .WithOne(tt => tt.Event)
                       .HasForeignKey(tt => tt.EventId)
                       .OnDelete(DeleteBehavior.Cascade);
-
             });
 
-            // TicketType
             builder.Entity<TicketType>(entity =>
             {
                 entity.HasKey(tt => tt.Id);
@@ -59,12 +84,13 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(tt => tt.Quantity).IsRequired();
                 entity.Property(tt => tt.Remaining).IsRequired();
 
-                // Маппинг публичного свойства xmin как токена конкурентности
+                // Ручная настройка xmin: генерируется БД при добавлении и обновлении,
+                // но клиент не должен пытаться обновить его вручную
                 entity.Property(tt => tt.xmin)
                     .HasColumnName("xmin")
                     .HasColumnType("xid")
-                    .ValueGeneratedOnAddOrUpdate()
-                    .IsConcurrencyToken();
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate();
 
                 entity.HasMany(tt => tt.BookingItems)
                       .WithOne(bi => bi.TicketType)
@@ -72,7 +98,6 @@ namespace EventTicketing.Infrastructure.Persistence
                       .OnDelete(DeleteBehavior.Restrict);
             });
 
-            // Booking
             builder.Entity<Booking>(entity =>
             {
                 entity.HasKey(b => b.Id);
@@ -80,44 +105,36 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(b => b.Status).HasConversion<string>();
                 entity.Property(b => b.CreatedAt).IsRequired();
                 entity.Property(b => b.ExpiresAt).IsRequired();
-
                 entity.HasMany(b => b.Items)
                       .WithOne(bi => bi.Booking)
                       .HasForeignKey(bi => bi.BookingId)
                       .OnDelete(DeleteBehavior.Cascade);
-
-                // Явная связь с Tickets
                 entity.HasMany(b => b.Tickets)
                       .WithOne(t => t.Booking)
                       .HasForeignKey(t => t.BookingId)
                       .OnDelete(DeleteBehavior.Cascade);
-
                 entity.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
                 entity.HasIndex(b => b.Status).HasDatabaseName("IX_Bookings_Status");
                 entity.HasIndex(b => b.ExpiresAt).HasDatabaseName("IX_Bookings_ExpiresAt");
             });
 
-            // BookingItem
             builder.Entity<BookingItem>(entity =>
             {
                 entity.HasKey(bi => bi.Id);
                 entity.Property(bi => bi.Quantity).IsRequired();
             });
 
-            // Ticket
             builder.Entity<Ticket>(entity =>
             {
                 entity.HasKey(t => t.Id);
                 entity.Property(t => t.TicketNumber).IsRequired().HasMaxLength(100);
                 entity.Property(t => t.Status).HasConversion<string>();
-
                 entity.HasOne(t => t.TicketType)
                       .WithMany()
                       .HasForeignKey(t => t.TicketTypeId)
                       .OnDelete(DeleteBehavior.Restrict);
             });
 
-            // OutboxMessage
             builder.Entity<OutboxMessage>(entity =>
             {
                 entity.HasKey(m => m.Id);
