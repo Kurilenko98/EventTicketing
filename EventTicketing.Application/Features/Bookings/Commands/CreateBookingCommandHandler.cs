@@ -17,7 +17,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     {
         _context = context;
-        _retryPolicy = Policies.RetryOnConcurrency;
+        _retryPolicy = Policies.RetryOnConcurrency; // будет заменено позже
         _timeProvider = timeProvider;
     }
 
@@ -45,15 +45,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
             _context.Entry(ticketType).State = EntityState.Modified;
 
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
-            var expiresAt = now.AddMinutes(10);
-            var booking = new Booking(request.UserId, expiresAt, now);
+            var booking = new Booking(request.UserId, _timeProvider); // только userId и TimeProvider
             booking.AddItem(request.TicketTypeId, request.Quantity);
 
             _context.Set<Booking>().Add(booking);
             await _context.SaveChangesAsync(ct);
 
-            return new CreateBookingResult(booking.Id, expiresAt);
+            return new CreateBookingResult(booking.Id, booking.ExpiresAt);
         }, cancellationToken);
     }
 }

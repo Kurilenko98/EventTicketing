@@ -8,8 +8,8 @@ public record EventDetailDto(
     Guid Id,
     string Title,
     string Description,
-    DateTime StartDate,
-    DateTime EndDate,
+    DateTimeOffset StartDate,
+    DateTimeOffset EndDate,
     string Location,
     List<TicketTypeDetailDto> TicketTypes);
 

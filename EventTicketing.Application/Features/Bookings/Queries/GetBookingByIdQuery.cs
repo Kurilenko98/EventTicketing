@@ -7,8 +7,8 @@ namespace EventTicketing.Application.Features.Bookings.Queries
     public record BookingDto(
         Guid Id,
         string Status,
-        DateTime CreatedAt,
-        DateTime ExpiresAt,
+        DateTimeOffset CreatedAt,
+        DateTimeOffset ExpiresAt,
         List<BookingItemDto> Items,
         List<TicketDto> Tickets
     );

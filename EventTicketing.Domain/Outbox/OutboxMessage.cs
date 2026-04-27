@@ -3,10 +3,10 @@
 public class OutboxMessage
 {
     public Guid Id { get; private set; }
-    public string Type { get; private set; }        // Полное имя типа события/команды
-    public string Data { get; private set; }        // JSON-сериализованные данные
-    public DateTime CreatedAt { get; private set; }
-    public DateTime? ProcessedAt { get; private set; }
+    public string Type { get; private set; }
+    public string Data { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset? ProcessedAt { get; private set; }
     public string? Error { get; private set; }
     public int RetryCount { get; private set; }
 
@@ -15,15 +15,15 @@ public class OutboxMessage
         Id = Guid.NewGuid();
         Type = type;
         Data = data;
-        CreatedAt = DateTime.UtcNow;
+        CreatedAt = DateTimeOffset.UtcNow; // пока без TimeProvider, замена на следующем этапе
         RetryCount = 0;
     }
 
-    private OutboxMessage() { } // для EF Core
+    private OutboxMessage() { }
 
     public void MarkAsProcessed()
     {
-        ProcessedAt = DateTime.UtcNow;
+        ProcessedAt = DateTimeOffset.UtcNow;
         Error = null;
     }
 

@@ -8,17 +8,15 @@ namespace EventTicketing.Domain.Entities
         public Guid Id { get; private set; }
         public string Title { get; private set; }
         public string Description { get; private set; }
-        public DateTime StartDate { get; private set; }
-        public DateTime EndDate { get; private set; }
+        public DateTimeOffset StartDate { get; private set; }
+        public DateTimeOffset EndDate { get; private set; }
         public string Location { get; private set; }
-        public DateTime CreatedAt { get; private set; }
-        public Guid OrganizerId { get; private set; } // новое поле
+        public DateTimeOffset CreatedAt { get; private set; }
+        public Guid OrganizerId { get; private set; }
 
-        // Навигационное свойство
         public ICollection<TicketType> TicketTypes { get; private set; } = new List<TicketType>();
 
-        // Конструктор с OrganizerId
-        public Event(string title, string description, DateTime startDate, DateTime endDate, string location, Guid organizerId, DateTime createdAt)
+        public Event(string title, string description, DateTimeOffset startDate, DateTimeOffset endDate, string location, Guid organizerId, DateTimeOffset createdAt)
         {
             Id = Guid.NewGuid();
             Title = title;
@@ -32,7 +30,7 @@ namespace EventTicketing.Domain.Entities
 
         private Event() { }
 
-        public void UpdateDetails(string title, string description, DateTime startDate, DateTime endDate, string location)
+        public void UpdateDetails(string title, string description, DateTimeOffset startDate, DateTimeOffset endDate, string location)
         {
             if (string.IsNullOrWhiteSpace(title))
                 throw new ArgumentException("Title cannot be empty", nameof(title));

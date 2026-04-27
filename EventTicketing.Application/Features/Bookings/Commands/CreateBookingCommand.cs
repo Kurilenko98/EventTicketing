@@ -9,6 +9,6 @@ namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record CreateBookingCommand(Guid UserId, Guid EventId, Guid TicketTypeId, int Quantity) : IRequest<CreateBookingResult>;
 
-    public record CreateBookingResult(Guid BookingId, DateTime ExpiresAt);
+    public record CreateBookingResult(Guid BookingId, DateTimeOffset ExpiresAt);
 
 }

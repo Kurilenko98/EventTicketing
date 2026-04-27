@@ -24,7 +24,7 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         ticketType.TryReserve(2);
 
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
         booking.Items.First().TicketType = ticketType; // internal set
 
@@ -43,9 +43,12 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(-1).UtcDateTime, _timeProvider.GetUtcNow().AddMinutes(-10).UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 1);
         booking.Items.First().TicketType = ticketType;
+
+        // Сдвигаем время вперёд, чтобы бронь "истекла"
+        _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider));
@@ -56,7 +59,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 1);
         booking.Items.First().TicketType = ticketType;
         booking.Confirm(_timeProvider); // подтверждаем
@@ -72,7 +75,7 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         ticketType.TryReserve(2);
 
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
         booking.Items.First().TicketType = ticketType;
 
@@ -90,7 +93,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         ticketType.TryReserve(2);
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, _timeProvider.GetUtcNow().UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
         booking.Items.First().TicketType = ticketType;
         booking.Confirm(_timeProvider);
@@ -110,9 +113,12 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         ticketType.TryReserve(2);
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow().AddMinutes(-1).UtcDateTime, _timeProvider.GetUtcNow().AddMinutes(-10).UtcDateTime);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
         booking.Items.First().TicketType = ticketType;
+
+        // Сдвигаем время, чтобы бронь "истекла"
+        _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
 
         // Act
         booking.Expire();

@@ -7,16 +7,27 @@ namespace EventTicketing.Domain.Entities
         public Guid Id { get; private set; }
         public Guid UserId { get; private set; }
         public BookingStatus Status { get; private set; }
-        public DateTime CreatedAt { get; private set; }
-        public DateTime ExpiresAt { get; private set; }  // для Pending броней
+        public DateTimeOffset CreatedAt { get; private set; }
+        public DateTimeOffset ExpiresAt { get; private set; }
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
         public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
-        public Booking(Guid userId, DateTime expiresAt, DateTime createdAt)
+        // Конструктор для создания новой брони (только userId + TimeProvider)
+        public Booking(Guid userId, TimeProvider timeProvider)
         {
             Id = Guid.NewGuid();
             UserId = userId;
             Status = BookingStatus.Pending;
+            CreatedAt = timeProvider.GetUtcNow();
+            ExpiresAt = CreatedAt.AddMinutes(10);
+        }
+
+        // Конструктор для восстановления из БД (без TimeProvider)
+        private Booking(Guid id, Guid userId, BookingStatus status, DateTimeOffset createdAt, DateTimeOffset expiresAt)
+        {
+            Id = id;
+            UserId = userId;
+            Status = status;
             CreatedAt = createdAt;
             ExpiresAt = expiresAt;
         }
@@ -46,7 +57,6 @@ namespace EventTicketing.Domain.Entities
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
 
-            // Освобождаем зарезервированные места
             foreach (var item in Items)
             {
                 if (item.TicketType == null)
@@ -54,7 +64,6 @@ namespace EventTicketing.Domain.Entities
                 item.TicketType.Release(item.Quantity);
             }
 
-            // Если бронь была подтверждена, аннулируем все билеты
             if (Status == BookingStatus.Confirmed)
             {
                 foreach (var ticket in Tickets)

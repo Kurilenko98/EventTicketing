@@ -7,16 +7,16 @@ public record GetEventsQuery(
     int PageNumber = 1,
     int PageSize = 10,
     string? SearchTerm = null,
-    DateTime? FromDate = null,
-    DateTime? ToDate = null,
+    DateTimeOffset? FromDate = null,
+    DateTimeOffset? ToDate = null,
     string? Location = null) : IRequest<PaginatedList<EventDto>>;
 
 public record EventDto(
     Guid Id,
     string Title,
     string Description,
-    DateTime StartDate,
-    DateTime EndDate,
+    DateTimeOffset StartDate,
+    DateTimeOffset EndDate,
     string Location,
     List<TicketTypeDto> TicketTypes);
 

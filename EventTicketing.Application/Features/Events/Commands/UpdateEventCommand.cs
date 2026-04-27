@@ -6,8 +6,8 @@ public record UpdateEventCommand(
     Guid Id,
     string Title,
     string Description,
-    DateTime StartDate,
-    DateTime EndDate,
+    DateTimeOffset StartDate,
+    DateTimeOffset EndDate,
     string Location,
     List<TicketTypeUpdateInput> TicketTypes) : IRequest;
 
