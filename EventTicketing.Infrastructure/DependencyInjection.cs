@@ -73,8 +73,13 @@ namespace EventTicketing.Infrastructure
             });
 
             services.AddSingleton<IConnectionMultiplexer>(sp =>
-                ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")!));
-
+            {
+                var configStr = configuration.GetConnectionString("Redis")!;
+                var config = ConfigurationOptions.Parse(configStr);
+                config.AbortOnConnectFail = false;   // разрешаем стартовать без Redis
+                config.ConnectRetry = 5;            // повторные попытки подключения
+                return ConnectionMultiplexer.Connect(config);
+            });
             services.AddScoped<ICacheService, RedisCacheService>();
 
             // Регистрация ConcurrencyRetryBehavior из слоя Infrastructure
