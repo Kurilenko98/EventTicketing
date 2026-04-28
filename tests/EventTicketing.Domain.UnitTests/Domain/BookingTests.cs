@@ -1,6 +1,5 @@
 ﻿using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
-using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
 using Microsoft.Extensions.Time.Testing;
 using System;
 using System.Linq;

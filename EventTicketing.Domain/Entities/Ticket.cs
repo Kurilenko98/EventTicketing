@@ -1,4 +1,4 @@
-﻿using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Enums;
 
 namespace EventTicketing.Domain.Entities
 {

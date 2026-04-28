@@ -1,7 +1,6 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
-using EventTicketing.Domain.Enums.EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.Presentation.Controllers;
