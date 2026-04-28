@@ -37,7 +37,6 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
         {
             booking.Confirm(_timeProvider);
 
-            // Явно указываем EF Core, что билеты — новые сущности
             foreach (var ticket in booking.Tickets)
             {
                 _context.Set<Ticket>().Add(ticket);

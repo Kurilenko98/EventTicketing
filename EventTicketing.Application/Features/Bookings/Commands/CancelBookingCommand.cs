@@ -1,6 +1,8 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Behaviors;
+using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
-    public record CancelBookingCommand(Guid BookingId, Guid UserId) : IRequest<Unit>;
+    public record CancelBookingCommand(Guid BookingId, Guid UserId)
+        : IRequest<Unit>, IConcurrentCommand;
 }

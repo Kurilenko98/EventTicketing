@@ -12,8 +12,9 @@ namespace EventTicketing.Application
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
             services.AddValidatorsFromAssembly(Assembly.GetExecutingAssembly());
 
-            // Регистрируем pipeline behaviors (валидация)
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Common.Behaviors.ValidationBehavior<,>));
+
+            // ConcurrencyRetryBehavior теперь регистрируется в Infrastructure
 
             return services;
         }

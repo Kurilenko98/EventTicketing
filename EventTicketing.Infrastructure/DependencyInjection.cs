@@ -2,9 +2,11 @@
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
+using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Services;
+using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -22,16 +24,14 @@ namespace EventTicketing.Infrastructure
         {
             services.AddHttpContextAccessor();
             services.AddScoped<ICurrentUserService, CurrentUserService>();
-            // Добавляем DbContext
+
             services.AddDbContext<AppDbContext>(options =>
                 options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
-            // Добавляем Identity с использованием нашей модели пользователя и ролей
             services.AddIdentity<ApplicationUser, IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<AppDbContext>()
                 .AddDefaultTokenProviders();
 
-            // Настраиваем JWT
             var jwtSettings = configuration.GetSection("Jwt");
             var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]);
 
@@ -56,6 +56,7 @@ namespace EventTicketing.Infrastructure
                         ClockSkew = TimeSpan.Zero
                     };
                 });
+
             services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
 
             services.AddScoped<IDbInitializer, DbInitializerService>();
@@ -75,6 +76,9 @@ namespace EventTicketing.Infrastructure
                 ConnectionMultiplexer.Connect(configuration.GetConnectionString("Redis")!));
 
             services.AddScoped<ICacheService, RedisCacheService>();
+
+            // Регистрация ConcurrencyRetryBehavior из слоя Infrastructure
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ConcurrencyRetryBehavior<,>));
 
             return services;
         }

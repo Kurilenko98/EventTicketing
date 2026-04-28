@@ -13,6 +13,10 @@
     <PackageReference Include="Polly" Version="8.6.6" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Common\Resilience\" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
