@@ -102,7 +102,7 @@ namespace EventTicketing.Domain.Entities
                 for (int i = 0; i < item.Quantity; i++)
                 {
                     var ticket = new Ticket(
-                        ticketNumber: Guid.NewGuid().ToString("N"),
+                        ticketNumber: TicketNumberGenerator.Generate(CreatedAt),
                         bookingId: Id,
                         ticketTypeId: item.TicketTypeId
                     );
