@@ -16,6 +16,9 @@ namespace EventTicketing.Domain.Entities
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
         public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
+        // Concurrency token managed by Fluent API (Npgsql xmin)
+        public uint xmin { get; private set; }
+
         public IReadOnlyCollection<object> DomainEvents => _domainEvents.AsReadOnly();
 
         public Booking(Guid userId, TimeProvider timeProvider)

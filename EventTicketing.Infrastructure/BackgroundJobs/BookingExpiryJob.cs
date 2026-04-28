@@ -1,4 +1,5 @@
-﻿using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Domain.Enums;
+using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -36,63 +37,71 @@ public class BookingExpiryJob
 
             try
             {
-                var nowUtc = _timeProvider.GetUtcNow();
+                var nowOffset = _timeProvider.GetUtcNow();
 
-                var bookings = await context.Bookings
+                // ШАГ 1: Получаем только ID просроченных броней с блокировкой.
+                var expiredBookingIds = await context.Bookings
                     .FromSqlRaw(@"
-                        SELECT * FROM public.""Bookings""
-                        WHERE ""Status"" = 'Pending' AND ""ExpiresAt"" < {0}
+                        SELECT ""Id"" FROM public.""Bookings""
+                        WHERE ""Status"" = {0} AND ""ExpiresAt"" < {1}
                         ORDER BY ""ExpiresAt""
-                        LIMIT {1}
-                        FOR UPDATE SKIP LOCKED", nowUtc.UtcDateTime, batchSize)
-                    .Include(b => b.Items)
-                        .ThenInclude(i => i.TicketType)
+                        LIMIT {2}
+                        FOR UPDATE SKIP LOCKED",
+                        BookingStatus.Pending.ToString(),
+                        nowOffset,
+                        batchSize)
+                    .Select(b => b.Id)
                     .ToListAsync(ct);
 
-                if (bookings.Count == 0) break;
+                if (expiredBookingIds.Count == 0)
+                    break;
 
+                // ШАГ 2: Загружаем сущности через LINQ с корректной инициализацией полей.
+                var bookings = await context.Bookings
+                    .Include(b => b.Items)
+                    .Where(b => expiredBookingIds.Contains(b.Id))
+                    .ToListAsync(ct);
+
+                var ticketTypeIds = bookings
+                    .SelectMany(b => b.Items.Select(i => i.TicketTypeId))
+                    .Distinct()
+                    .ToArray();
+
+                // ШАГ 3: Пессимистическая блокировка TicketTypes.
+                await context.Database.ExecuteSqlRawAsync(
+                    @"SELECT 1 FROM public.""TicketTypes"" WHERE ""Id"" = ANY({0}) FOR UPDATE",
+                    new object[] { ticketTypeIds });
+
+                // ШАГ 4: Загружаем актуальные TicketTypes через LINQ.
+                var ticketTypes = await context.TicketTypes
+                    .Where(tt => ticketTypeIds.Contains(tt.Id))
+                    .ToDictionaryAsync(tt => tt.Id, ct);
+
+                // Обработка
                 foreach (var booking in bookings)
                 {
-                    var savepointName = $"Booking_{booking.Id:N}";
-                    await transaction.CreateSavepointAsync(savepointName, ct);
-
-                    try
+                    foreach (var item in booking.Items)
                     {
-                        booking.Expire();
-                        await context.SaveChangesAsync(ct);
-                    }
-                    catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or DbUpdateException)
-                    {
-                        _logger.LogWarning(ex, "Failed to expire booking {BookingId}. Rolling back to savepoint.", booking.Id);
-
-                        await transaction.RollbackToSavepointAsync(savepointName, ct);
-
-                        // Оптимизированная перезагрузка разделяемых сущностей
-                        var uniqueTicketTypes = booking.Items
-                            .Select(i => i.TicketType)
-                            .Where(tt => tt != null)
-                            .Distinct();
-
-                        foreach (var tt in uniqueTicketTypes)
+                        if (ticketTypes.TryGetValue(item.TicketTypeId, out var tt))
                         {
-                            await context.Entry(tt!).ReloadAsync(ct);
-                        }
-
-                        // Открепление графа упавшей брони
-                        context.Entry(booking).State = EntityState.Detached;
-                        foreach (var item in booking.Items)
-                        {
-                            context.Entry(item).State = EntityState.Detached;
+                            item.TicketType = tt;
                         }
                     }
+                    booking.Expire();
                 }
 
+                await context.SaveChangesAsync(ct);
                 await transaction.CommitAsync(ct);
-                _logger.LogInformation("Processed batch of {Count} expired bookings.", bookings.Count);
+
+                _logger.LogInformation("Processed batch of {Count} expired bookings", bookings.Count);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                _logger.LogInformation("Concurrency conflict in batch. Retrying...");
             }
             catch (Exception ex)
             {
-                _logger.LogCritical(ex, "Fatal failure in batch processing.");
+                _logger.LogCritical(ex, "Fatal error in BookingExpiryJob. Stopping.");
                 break;
             }
         }

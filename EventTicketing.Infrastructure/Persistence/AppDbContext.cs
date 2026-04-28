@@ -105,6 +105,14 @@ protected override void OnModelCreating(ModelBuilder builder)
                 entity.Property(b => b.Status).HasConversion<string>();
                 entity.Property(b => b.CreatedAt).IsRequired();
                 entity.Property(b => b.ExpiresAt).IsRequired();
+
+                // Настройка xmin как токена конкурентного доступа
+                entity.Property(b => b.xmin)
+                    .HasColumnName("xmin")
+                    .HasColumnType("xid")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate();
+
                 entity.HasMany(b => b.Items)
                       .WithOne(bi => bi.Booking)
                       .HasForeignKey(bi => bi.BookingId)
