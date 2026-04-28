@@ -60,7 +60,7 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
                 .FirstOrDefaultAsync(b => b.Id == result.BookingId);
             booking.Should().NotBeNull();
             booking.Items.Sum(i => i.Quantity).Should().Be(3);
-            booking.ExpiresAt.Should().BeCloseTo(TimeProvider.GetUtcNow().AddMinutes(10).UtcDateTime, TimeSpan.FromSeconds(2));
+            booking.ExpiresAt.Should().BeCloseTo(TimeProvider.GetUtcNow().AddMinutes(10), TimeSpan.FromSeconds(2));
         }
     }
 
