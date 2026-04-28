@@ -37,8 +37,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
 
-        // После резервирования помечаем как изменённый (работает в связке с retry-поведением)
-        _context.Entry(ticketType).State = EntityState.Modified;
+        // Попытка резервирования изменила Remaining, EF отследит это автоматически
+        // (строка ручного EntityState.Modified удалена)
 
         var booking = new Booking(request.UserId, _timeProvider);
         booking.AddItem(request.TicketTypeId, request.Quantity);
