@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
@@ -23,59 +24,77 @@ public class BookingExpiryJob
 
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct = default)
     {
-        const int batchSize = 100;
-        bool hasMore;
+        const int batchSize = 20;
 
-        do
+        while (!ct.IsCancellationRequested)
         {
-            hasMore = false;
-
             using var scope = _scopeFactory.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-            var expiredIds = await GetExpiredBookingIdsAsync(context, batchSize, ct);
-            if (expiredIds.Count == 0) return;
+            await using var transaction = await context.Database
+                .BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
 
-            hasMore = expiredIds.Count == batchSize;
-
-            var bookings = await context.Bookings
-                .Include(b => b.Items).ThenInclude(i => i.TicketType)
-                .Where(b => expiredIds.Contains(b.Id))
-                .ToListAsync(ct);
-
-            foreach (var booking in bookings)
+            try
             {
-                try
+                var nowUtc = _timeProvider.GetUtcNow();
+
+                var bookings = await context.Bookings
+                    .FromSqlRaw(@"
+                        SELECT * FROM public.""Bookings""
+                        WHERE ""Status"" = 'Pending' AND ""ExpiresAt"" < {0}
+                        ORDER BY ""ExpiresAt""
+                        LIMIT {1}
+                        FOR UPDATE SKIP LOCKED", nowUtc.UtcDateTime, batchSize)
+                    .Include(b => b.Items)
+                        .ThenInclude(i => i.TicketType)
+                    .ToListAsync(ct);
+
+                if (bookings.Count == 0) break;
+
+                foreach (var booking in bookings)
                 {
-                    booking.Expire();
+                    var savepointName = $"Booking_{booking.Id:N}";
+                    await transaction.CreateSavepointAsync(savepointName, ct);
+
+                    try
+                    {
+                        booking.Expire();
+                        await context.SaveChangesAsync(ct);
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or DbUpdateException)
+                    {
+                        _logger.LogWarning(ex, "Failed to expire booking {BookingId}. Rolling back to savepoint.", booking.Id);
+
+                        await transaction.RollbackToSavepointAsync(savepointName, ct);
+
+                        // Оптимизированная перезагрузка разделяемых сущностей
+                        var uniqueTicketTypes = booking.Items
+                            .Select(i => i.TicketType)
+                            .Where(tt => tt != null)
+                            .Distinct();
+
+                        foreach (var tt in uniqueTicketTypes)
+                        {
+                            await context.Entry(tt!).ReloadAsync(ct);
+                        }
+
+                        // Открепление графа упавшей брони
+                        context.Entry(booking).State = EntityState.Detached;
+                        foreach (var item in booking.Items)
+                        {
+                            context.Entry(item).State = EntityState.Detached;
+                        }
+                    }
                 }
-                catch (InvalidOperationException ex)
-                {
-                    _logger.LogError(ex, "Invalid operation while expiring booking {Id}. Skipping.", booking.Id);
-                    context.Entry(booking).State = EntityState.Unchanged;
-                }
-                catch (ArgumentException ex)
-                {
-                    _logger.LogError(ex, "Invalid argument while expiring booking {Id}. Skipping.", booking.Id);
-                    context.Entry(booking).State = EntityState.Unchanged;
-                }
+
+                await transaction.CommitAsync(ct);
+                _logger.LogInformation("Processed batch of {Count} expired bookings.", bookings.Count);
             }
-
-            await context.SaveChangesAsync(ct);
-            _logger.LogInformation("Successfully expired {Count} bookings.", bookings.Count);
-
-        } while (hasMore && !ct.IsCancellationRequested);
-    }
-
-    private async Task<List<Guid>> GetExpiredBookingIdsAsync(AppDbContext context, int take, CancellationToken ct)
-    {
-        var now = _timeProvider.GetUtcNow();
-        return await context.Bookings
-            .Where(b => b.Status == Domain.Enums.BookingStatus.Pending
-                        && b.ExpiresAt < now)
-            .OrderBy(b => b.ExpiresAt)
-            .Take(take)
-            .Select(b => b.Id)
-            .ToListAsync(ct);
+            catch (Exception ex)
+            {
+                _logger.LogCritical(ex, "Fatal failure in batch processing.");
+                break;
+            }
+        }
     }
 }
