@@ -9,6 +9,8 @@ public class RedisCacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
     private readonly IConnectionMultiplexer _redisConnection;
+    private IDatabase Database => _redisConnection.GetDatabase();
+
 
     public RedisCacheService(IDistributedCache cache, IConnectionMultiplexer redisConnection)
     {
@@ -53,4 +55,26 @@ public class RedisCacheService : ICacheService
             cancellationToken.ThrowIfCancellationRequested();
         }
     }
+    public async Task AddToTagSetAsync(string tag, string cacheKey, CancellationToken cancellationToken = default)
+    {
+        var tagKey = $"cache:tags:{tag}";
+        var transaction = Database.CreateTransaction();
+        _ = transaction.SetAddAsync(tagKey, cacheKey);
+        _ = transaction.KeyExpireAsync(tagKey, TimeSpan.FromDays(1)); // предотвращает вечное накопление
+        await transaction.ExecuteAsync();
+    }
+
+    public async Task InvalidateTagAsync(string tag, CancellationToken cancellationToken = default)
+    {
+        var tagKey = $"cache:tags:{tag}";
+        // Атомарно: получить все ключи, удалить их и сам тег
+        var luaScript = @"
+        local keys = redis.call('smembers', KEYS[1])
+        if #keys > 0 then
+            redis.call('del', unpack(keys))
+        end
+        return redis.call('del', KEYS[1])";
+        await Database.ScriptEvaluateAsync(luaScript, new RedisKey[] { tagKey });
+    }
+
 }

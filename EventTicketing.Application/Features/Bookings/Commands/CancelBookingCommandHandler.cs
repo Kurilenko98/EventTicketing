@@ -11,16 +11,13 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
-    private readonly ICacheService _cacheService;
 
     public CancelBookingCommandHandler(
         IApplicationDbContext context,
-        TimeProvider timeProvider,
-        ICacheService cacheService)
+        TimeProvider timeProvider)
     {
         _context = context;
         _timeProvider = timeProvider;
-        _cacheService = cacheService;
     }
 
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -35,17 +32,10 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         if (booking.UserId != request.UserId)
             throw new UnauthorizedDomainException("You are not the owner of this booking.");
 
-        var eventId = booking.Items.FirstOrDefault()?.TicketType?.Event?.Id;
 
         booking.Cancel();
 
         await _context.SaveChangesAsync(cancellationToken);
-
-        if (eventId.HasValue)
-        {
-            await _cacheService.RemoveAsync($"{CacheConstants.EventDetailKeyPrefix}:{eventId.Value}", cancellationToken);
-            await _cacheService.RemoveByPatternAsync($"{CacheConstants.EventsListKeyPrefix}:*", cancellationToken);
-        }
 
         return Unit.Value;
     }

@@ -45,6 +45,7 @@ public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, Event
         );
 
         await _cacheService.SetAsync(cacheKey, result, CacheConstants.EventDetailExpiration, cancellationToken);
+        await _cacheService.AddToTagSetAsync($"events:{request.Id}", cacheKey, cancellationToken);
 
         return result;
     }

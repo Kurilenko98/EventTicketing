@@ -1,5 +1,6 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -10,11 +11,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
+    private readonly IMediator _mediator;
 
-    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider, IMediator mediator)
     {
         _context = context;
         _timeProvider = timeProvider;
+        _mediator = mediator;
     }
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
@@ -45,6 +48,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
         _context.Set<Booking>().Add(booking);
         await _context.SaveChangesAsync(cancellationToken);
+
+        await _mediator.Publish(new EventCapacityChangedEvent(request.EventId), cancellationToken);
 
         return new CreateBookingResult(booking.Id, booking.ExpiresAt);
     }

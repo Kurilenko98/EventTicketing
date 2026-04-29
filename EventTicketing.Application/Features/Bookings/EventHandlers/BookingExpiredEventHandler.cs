@@ -9,8 +9,9 @@ namespace EventTicketing.Application.Features.Bookings.EventHandlers;
 public class BookingExpiredEventHandler : INotificationHandler<BookingExpiredEvent>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IMediator _mediator;
 
-    public BookingExpiredEventHandler(IApplicationDbContext context) => _context = context;
+    public BookingExpiredEventHandler(IApplicationDbContext context, IMediator mediator) { _context = context; _mediator = mediator; }
 
     public async Task Handle(BookingExpiredEvent notification, CancellationToken cancellationToken)
     {
@@ -31,5 +32,11 @@ public class BookingExpiredEventHandler : INotificationHandler<BookingExpiredEve
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        var eventIds = ticketTypes.Select(tt => tt.EventId).Distinct();
+        foreach (var eventId in eventIds)
+        {
+            await _mediator.Publish(new EventCapacityChangedEvent(eventId), cancellationToken);
+        }
     }
 }

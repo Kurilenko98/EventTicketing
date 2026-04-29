@@ -67,6 +67,7 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
 
         // Сохраняем в кэш
         await _cacheService.SetAsync(cacheKey, result, CacheConstants.EventsListExpiration, cancellationToken);
+        await _cacheService.AddToTagSetAsync("events:list", cacheKey, cancellationToken);
 
         return result;
     }

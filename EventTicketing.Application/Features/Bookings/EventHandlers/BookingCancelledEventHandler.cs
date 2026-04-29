@@ -9,8 +9,9 @@ namespace EventTicketing.Application.Features.Bookings.EventHandlers;
 public class BookingCancelledEventHandler : INotificationHandler<BookingCancelledEvent>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IMediator _mediator;
 
-    public BookingCancelledEventHandler(IApplicationDbContext context) => _context = context;
+    public BookingCancelledEventHandler(IApplicationDbContext context, IMediator mediator) { _context = context; _mediator = mediator; }
 
     public async Task Handle(BookingCancelledEvent notification, CancellationToken cancellationToken)
     {
@@ -31,5 +32,12 @@ public class BookingCancelledEventHandler : INotificationHandler<BookingCancelle
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        var eventIds = ticketTypes.Select(tt => tt.EventId).Distinct();
+        foreach (var eventId in eventIds)
+        {
+            await _mediator.Publish(new EventCapacityChangedEvent(eventId), cancellationToken);
+        }
+
     }
 }
