@@ -81,9 +81,8 @@ namespace EventTicketing.Infrastructure
                 return ConnectionMultiplexer.Connect(config);
             });
             services.AddScoped<ICacheService, RedisCacheService>();
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
 
-            // Регистрация ConcurrencyRetryBehavior из слоя Infrastructure
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ConcurrencyRetryBehavior<,>));
 
             return services;
         }
