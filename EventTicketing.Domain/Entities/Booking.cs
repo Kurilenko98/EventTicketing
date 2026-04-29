@@ -57,25 +57,16 @@ namespace EventTicketing.Domain.Entities
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
 
-            foreach (var item in Items)
-            {
-                if (item.TicketType == null)
-                    throw new InvalidOperationException($"TicketType must be loaded for booking item {item.Id}.");
-                item.TicketType.Release(item.Quantity);
-            }
-
             if (Status == BookingStatus.Confirmed)
             {
                 foreach (var ticket in Tickets)
-                {
                     ticket.Refund();
-                }
             }
 
-            Status = BookingStatus.Cancelled;
+            _domainEvents.Add(new BookingCancelledEvent(Id,
+                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
 
-            // Если нужно сообщать об отмене — добавить событие
-            // _domainEvents.Add(new BookingCancelledEvent(Id, UserId));
+            Status = BookingStatus.Cancelled;
         }
 
         public void Expire()
@@ -83,12 +74,8 @@ namespace EventTicketing.Domain.Entities
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
 
-            foreach (var item in Items)
-            {
-                if (item.TicketType == null)
-                    throw new InvalidOperationException($"TicketType must be loaded for booking item {item.Id}.");
-                item.TicketType.Release(item.Quantity);
-            }
+            _domainEvents.Add(new BookingExpiredEvent(Id,
+                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
 
             Status = BookingStatus.Expired;
         }
@@ -118,7 +105,7 @@ namespace EventTicketing.Domain.Entities
         public Guid BookingId { get; private set; }
         public Booking Booking { get; private set; }
         public Guid TicketTypeId { get; private set; }
-        public TicketType TicketType { get; internal set; }
+        public TicketType? TicketType { get; private set; }
         public int Quantity { get; private set; }
 
         public BookingItem(Guid ticketTypeId, int quantity)

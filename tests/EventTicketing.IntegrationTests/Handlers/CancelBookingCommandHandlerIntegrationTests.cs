@@ -57,6 +57,9 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
             await mediator.Send(command, CancellationToken.None);
         }
 
+        // Обрабатываем Outbox для возврата билетов
+        await ProcessOutboxMessagesAsync();
+
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();

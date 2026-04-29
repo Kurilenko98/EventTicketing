@@ -39,7 +39,7 @@ public class BookingExpiryJob
             {
                 var nowOffset = _timeProvider.GetUtcNow();
 
-                // ШАГ 1: Получаем только ID просроченных броней с блокировкой.
+                // Шаг 1: Получаем просроченные брони с пессимистической блокировкой
                 var expiredBookingIds = await context.Bookings
                     .FromSqlRaw(@"
                         SELECT ""Id"" FROM public.""Bookings""
@@ -56,37 +56,15 @@ public class BookingExpiryJob
                 if (expiredBookingIds.Count == 0)
                     break;
 
-                // ШАГ 2: Загружаем сущности через LINQ с корректной инициализацией полей.
+                // Шаг 2: Загружаем брони с элементами (TicketType больше не нужен)
                 var bookings = await context.Bookings
                     .Include(b => b.Items)
                     .Where(b => expiredBookingIds.Contains(b.Id))
                     .ToListAsync(ct);
 
-                var ticketTypeIds = bookings
-                    .SelectMany(b => b.Items.Select(i => i.TicketTypeId))
-                    .Distinct()
-                    .ToArray();
-
-                // ШАГ 3: Пессимистическая блокировка TicketTypes.
-                await context.Database.ExecuteSqlRawAsync(
-                    @"SELECT 1 FROM public.""TicketTypes"" WHERE ""Id"" = ANY({0}) FOR UPDATE",
-                    new object[] { ticketTypeIds });
-
-                // ШАГ 4: Загружаем актуальные TicketTypes через LINQ.
-                var ticketTypes = await context.TicketTypes
-                    .Where(tt => ticketTypeIds.Contains(tt.Id))
-                    .ToDictionaryAsync(tt => tt.Id, ct);
-
-                // Обработка
+                // Шаг 3: Вызываем Expire для каждой брони (генерирует событие, не трогает остатки)
                 foreach (var booking in bookings)
                 {
-                    foreach (var item in booking.Items)
-                    {
-                        if (ticketTypes.TryGetValue(item.TicketTypeId, out var tt))
-                        {
-                            item.TicketType = tt;
-                        }
-                    }
                     booking.Expire();
                 }
 

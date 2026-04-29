@@ -56,6 +56,8 @@ public class BackgroundJobTests : IntegrationTestBase
             await job.ProcessExpiredBookingsAsync();
         }
 
+        await ProcessOutboxMessagesAsync();
+
         // Assert
         await ExecuteDbContextAsync(async context =>
         {

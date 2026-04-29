@@ -59,13 +59,11 @@ public class BookingLifecycleTests : IntegrationTestBase
         using var confirmRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult!.BookingId}/confirm");
         confirmRequest.Headers.Add("X-User-Id", userId.ToString());
         var confirmResponse = await Client.SendAsync(confirmRequest);
-
         if (!confirmResponse.IsSuccessStatusCode)
         {
             var errorBody = await confirmResponse.Content.ReadAsStringAsync();
             throw new Exception($"Confirm failed. Error: {errorBody}");
         }
-
         var confirmResult = await confirmResponse.Content.ReadFromJsonAsync<ConfirmBookingResult>();
         confirmResult!.TicketNumbers.Should().HaveCount(2);
 
@@ -74,7 +72,6 @@ public class BookingLifecycleTests : IntegrationTestBase
         {
             var booking = await db.Bookings.FindAsync(createResult.BookingId);
             booking!.Status.Should().Be(BookingStatus.Confirmed);
-
             var tickets = await db.Tickets.Where(t => t.BookingId == booking.Id).ToListAsync();
             tickets.Should().HaveCount(2);
         });
@@ -85,6 +82,9 @@ public class BookingLifecycleTests : IntegrationTestBase
         var cancelResponse = await Client.SendAsync(cancelRequest);
         cancelResponse.EnsureSuccessStatusCode();
 
+        // Даём Outbox обработать событие
+        await ProcessOutboxMessagesAsync();
+
         // 6 & 7. Проверка финального состояния
         await ExecuteDbContextAsync(async db =>
         {
@@ -94,7 +94,7 @@ public class BookingLifecycleTests : IntegrationTestBase
             var booking = await db.Bookings.FindAsync(createResult.BookingId);
             booking!.Status.Should().Be(BookingStatus.Cancelled);
         });
-        // Дополнительная проверка статуса билетов после отмены
+
         await ExecuteDbContextAsync(async db =>
         {
             var tickets = await db.Tickets

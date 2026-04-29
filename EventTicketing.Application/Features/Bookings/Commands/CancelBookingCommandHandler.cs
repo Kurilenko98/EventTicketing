@@ -26,12 +26,9 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
     {
         var booking = await _context.Set<Booking>()
-            .Include(b => b.Items)
-                .ThenInclude(i => i.TicketType)
-                    .ThenInclude(tt => tt.Event)
-            .Include(b => b.Tickets)
-            .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
-
+                            .Include(b => b.Items)
+                            .Include(b => b.Tickets)
+                            .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
         if (booking == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
