@@ -22,7 +22,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         var ticketIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
         var evt = new BookingConfirmedEvent(bookingId, userId, ticketIds);
 
-        // Используем EventTypeRegistry для получения ключа, как в продакшене
+        // Важно: ключ из реестра, а не AssemblyQualifiedName
         var key = EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent));
         var message = new OutboxMessage(
             key,

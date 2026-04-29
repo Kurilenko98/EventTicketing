@@ -1,9 +1,10 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Models;
+using EventTicketing.Application.Features.Events.Commands;
+using EventTicketing.Application.Features.Events.Queries;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EventTicketing.Application.Features.Events.Queries;
-using EventTicketing.Application.Features.Events.Commands;
-using EventTicketing.Application.Common.Models;
 
 namespace EventTicketing.Presentation.Controllers;
 
@@ -13,11 +14,14 @@ namespace EventTicketing.Presentation.Controllers;
 public class EventsController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUserService _currentUserService;
 
-    public EventsController(IMediator mediator)
+    public EventsController(IMediator mediator, ICurrentUserService currentUserService)
     {
         _mediator = mediator;
+        _currentUserService = currentUserService;
     }
+
 
     [HttpGet]
     [AllowAnonymous]
@@ -39,7 +43,12 @@ public class EventsController : ControllerBase
     [Authorize(Roles = "Admin,Organizer")]
     public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventCommand command)
     {
-        var id = await _mediator.Send(command);
+        var userId = _currentUserService.UserId;
+        if (userId == Guid.Empty)
+            return Unauthorized("User not authenticated.");
+
+        var commandWithUser = command with { OrganizerId = userId };
+        var id = await _mediator.Send(commandWithUser);
         return CreatedAtAction(nameof(GetEvent), new { id }, id);
     }
 

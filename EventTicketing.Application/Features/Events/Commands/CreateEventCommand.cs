@@ -3,6 +3,7 @@
 namespace EventTicketing.Application.Features.Events.Commands;
 
 public record CreateEventCommand(
+    Guid OrganizerId,
     string Title,
     string Description,
     DateTime StartDate,
