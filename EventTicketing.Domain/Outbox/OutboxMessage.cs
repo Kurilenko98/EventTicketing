@@ -10,20 +10,20 @@ public class OutboxMessage
     public string? Error { get; private set; }
     public int RetryCount { get; private set; }
 
-    public OutboxMessage(string type, string data)
+    public OutboxMessage(string type, string data, TimeProvider timeProvider)
     {
         Id = Guid.NewGuid();
         Type = type;
         Data = data;
-        CreatedAt = DateTimeOffset.UtcNow; // пока без TimeProvider, замена на следующем этапе
+        CreatedAt = timeProvider.GetUtcNow();
         RetryCount = 0;
     }
 
     private OutboxMessage() { }
 
-    public void MarkAsProcessed()
+    public void MarkAsProcessed(TimeProvider timeProvider)
     {
-        ProcessedAt = DateTimeOffset.UtcNow;
+        ProcessedAt = timeProvider.GetUtcNow();
         Error = null;
     }
 

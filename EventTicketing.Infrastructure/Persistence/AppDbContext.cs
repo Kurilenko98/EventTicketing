@@ -12,8 +12,11 @@ namespace EventTicketing.Infrastructure.Persistence
 {
     public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
+        private readonly TimeProvider _timeProvider;
+
+        public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider) : base(options)
         {
+            _timeProvider = timeProvider;
         }
 
         public DbSet<Event> Events { get; set; }
@@ -25,7 +28,6 @@ namespace EventTicketing.Infrastructure.Persistence
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            // Извлекаем все доменные события из отслеживаемых сущностей
             var domainEntities = ChangeTracker
                 .Entries<IHasDomainEvents>()
                 .Where(e => e.Entity.DomainEvents.Count > 0)
@@ -41,8 +43,9 @@ namespace EventTicketing.Infrastructure.Persistence
                 foreach (var domainEvent in events)
                 {
                     var outboxMessage = new OutboxMessage(
-                        domainEvent.GetType().FullName!,
-                        JsonSerializer.Serialize(domainEvent, domainEvent.GetType())
+                        domainEvent.GetType().AssemblyQualifiedName!,
+                        JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
+                        _timeProvider
                     );
                     outboxMessages.Add(outboxMessage);
                 }
@@ -56,7 +59,7 @@ namespace EventTicketing.Infrastructure.Persistence
             return await base.SaveChangesAsync(cancellationToken);
         }
 
-protected override void OnModelCreating(ModelBuilder builder)
+        protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.HasDefaultSchema("public");
             base.OnModelCreating(builder);
@@ -84,8 +87,6 @@ protected override void OnModelCreating(ModelBuilder builder)
                 entity.Property(tt => tt.Quantity).IsRequired();
                 entity.Property(tt => tt.Remaining).IsRequired();
 
-                // Ручная настройка xmin: генерируется БД при добавлении и обновлении,
-                // но клиент не должен пытаться обновить его вручную
                 entity.Property(tt => tt.xmin)
                     .HasColumnName("xmin")
                     .HasColumnType("xid")
@@ -106,7 +107,6 @@ protected override void OnModelCreating(ModelBuilder builder)
                 entity.Property(b => b.CreatedAt).IsRequired();
                 entity.Property(b => b.ExpiresAt).IsRequired();
 
-                // Настройка xmin как токена конкурентного доступа
                 entity.Property(b => b.xmin)
                     .HasColumnName("xmin")
                     .HasColumnType("xid")

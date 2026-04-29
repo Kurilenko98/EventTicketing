@@ -1,3 +1,5 @@
-﻿namespace EventTicketing.Domain.Events;
+﻿using MediatR;
 
-public record BookingConfirmedEvent(Guid BookingId, Guid UserId, List<Guid> TicketIds);
+namespace EventTicketing.Domain.Events;
+
+public record BookingConfirmedEvent(Guid BookingId, Guid UserId, List<Guid> TicketIds) : INotification;

@@ -1,8 +1,10 @@
 ﻿using EventTicketing.Infrastructure.Persistence;
+using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.DependencyInjection; // Для Scope
 using System.Data;
+using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
@@ -10,24 +12,29 @@ public class OutboxProcessorJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OutboxProcessorJob> _logger;
+    private readonly TimeProvider _timeProvider;
 
-    public OutboxProcessorJob(IServiceScopeFactory scopeFactory, ILogger<OutboxProcessorJob> logger)
+    public OutboxProcessorJob(
+        IServiceScopeFactory scopeFactory,
+        ILogger<OutboxProcessorJob> logger,
+        TimeProvider timeProvider)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task ProcessAsync(CancellationToken cancellationToken = default)
     {
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
         await using var transaction = await context.Database
             .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
 
         try
         {
-            // Используем FromSql для захвата строк
             var messages = await context.OutboxMessages
                 .FromSqlRaw(@"
                     SELECT * FROM public.""OutboxMessages""
@@ -39,7 +46,6 @@ public class OutboxProcessorJob
 
             if (messages.Count == 0)
             {
-                // Нет работы — мгновенный выход без транзакционных затрат
                 await transaction.RollbackAsync(cancellationToken);
                 return;
             }
@@ -48,8 +54,25 @@ public class OutboxProcessorJob
             {
                 try
                 {
-                    // Логика диспетчеризации (MediatR/Bus)
-                    message.MarkAsProcessed();
+                    var eventType = Type.GetType(message.Type);
+                    if (eventType == null)
+                    {
+                        _logger.LogError("Could not resolve type: {Type}", message.Type);
+                        message.MarkAsFailed($"Unknown event type: {message.Type}");
+                        continue;
+                    }
+
+                    var domainEvent = JsonSerializer.Deserialize(message.Data, eventType);
+                    if (domainEvent == null)
+                    {
+                        throw new InvalidOperationException($"Failed to deserialize event {message.Id}");
+                    }
+
+                    // Публикация через MediatR (событие должно реализовывать INotification)
+                    await mediator.Publish(domainEvent, cancellationToken);
+
+                    message.MarkAsProcessed(_timeProvider);
+                    _logger.LogInformation("Processed outbox message {MessageId}", message.Id);
                 }
                 catch (Exception ex)
                 {
@@ -63,8 +86,7 @@ public class OutboxProcessorJob
         }
         catch (Exception ex)
         {
-            _logger.LogCritical(ex, "Fatal error during outbox processing. Rolling back.");
-            // transaction.RollbackAsync() вызовется автоматически при Dispose, если Commit не был вызван
+            _logger.LogCritical(ex, "Fatal error during outbox processing");
             throw;
         }
     }

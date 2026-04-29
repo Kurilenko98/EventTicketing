@@ -2,6 +2,7 @@
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
 using EventTicketing.Presentation;
+using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -83,6 +84,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
             services.AddTransient<OutboxProcessorJob>();
+            services.AddTransient(typeof(INotificationHandler<>), typeof(Helpers.NullDomainEventHandler<>));
         });
     }
 
