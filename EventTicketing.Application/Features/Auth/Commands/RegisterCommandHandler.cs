@@ -1,6 +1,8 @@
 ﻿using EventTicketing.Application.Models.Auth;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Identity;
+using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 
@@ -27,8 +29,11 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
         var result = await _userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
-            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
-            throw new InvalidOperationException($"User creation failed: {errors}");
+            var failures = result.Errors
+                .Select(e => new ValidationFailure(e.Code, e.Description))
+                .ToList();
+
+            throw new ValidationException(failures);
         }
 
         await _userManager.AddToRoleAsync(user, Roles.Customer);

@@ -38,9 +38,9 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
         foreach (var ttInput in request.TicketTypes)
         {
             var ticketType = new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id);
-            _context.Set<TicketType>().Add(ticketType);
+            ev.TicketTypes.Add(ticketType);
         }
-
+        // Не нужно добавлять ticketType в контекст отдельно – EF добавит вместе с Event
         _context.Set<Event>().Add(ev);
         await _context.SaveChangesAsync(cancellationToken);
 

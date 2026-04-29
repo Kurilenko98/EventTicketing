@@ -41,14 +41,22 @@ public class EventsController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "Admin,Organizer")]
-    public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventCommand command)
+    public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventRequest request)
     {
         var userId = _currentUserService.UserId;
         if (userId == Guid.Empty)
             return Unauthorized("User not authenticated.");
 
-        var commandWithUser = command with { OrganizerId = userId };
-        var id = await _mediator.Send(commandWithUser);
+        var command = new CreateEventCommand(
+            userId,
+            request.Title,
+            request.Description,
+            request.StartDate,
+            request.EndDate,
+            request.Location,
+            request.TicketTypes);
+
+        var id = await _mediator.Send(command);
         return CreatedAtAction(nameof(GetEvent), new { id }, id);
     }
 
@@ -70,3 +78,11 @@ public class EventsController : ControllerBase
         return NoContent();
     }
 }
+// В файле EventsController.cs
+public record CreateEventRequest(
+    string Title,
+    string Description,
+    DateTime StartDate,
+    DateTime EndDate,
+    string Location,
+    List<TicketTypeInput> TicketTypes);
