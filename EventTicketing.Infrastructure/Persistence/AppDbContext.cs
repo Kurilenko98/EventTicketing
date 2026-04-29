@@ -42,9 +42,10 @@ namespace EventTicketing.Infrastructure.Persistence
 
                 foreach (var domainEvent in events)
                 {
+                    var eventType = domainEvent.GetType();
                     var outboxMessage = new OutboxMessage(
-                        domainEvent.GetType().AssemblyQualifiedName!,
-                        JsonSerializer.Serialize(domainEvent, domainEvent.GetType()),
+                        EventTypeRegistry.GetKey(eventType),
+                        JsonSerializer.Serialize(domainEvent, eventType),
                         _timeProvider
                     );
                     outboxMessages.Add(outboxMessage);

@@ -22,8 +22,10 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         var ticketIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
         var evt = new BookingConfirmedEvent(bookingId, userId, ticketIds);
 
+        // Используем EventTypeRegistry для получения ключа, как в продакшене
+        var key = EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent));
         var message = new OutboxMessage(
-            typeof(BookingConfirmedEvent).AssemblyQualifiedName!,
+            key,
             JsonSerializer.Serialize(evt),
             TimeProvider);
 

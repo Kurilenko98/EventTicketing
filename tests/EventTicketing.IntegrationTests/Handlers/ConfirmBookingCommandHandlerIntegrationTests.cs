@@ -64,7 +64,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             booking.Status.Should().Be(BookingStatus.Confirmed);
             booking.Tickets.Should().HaveCount(2);
             result.TicketNumbers.Should().HaveCount(2);
-            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type.Contains("BookingConfirmedEvent"));
+            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type == "BookingConfirmed");
             outboxCount.Should().Be(1);
         }
 
@@ -79,7 +79,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type.Contains("BookingConfirmedEvent"));
+            var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type == "BookingConfirmed");
             outboxCount.Should().Be(1, "outbox message should be created only once");
         }
     }

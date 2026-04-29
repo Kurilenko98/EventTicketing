@@ -110,9 +110,10 @@ public class BookingExpiryJob
                 );
                 var serialized = JsonSerializer.Serialize(evt);
                 outboxMessages.Add(new OutboxMessage(
-                    typeof(BookingExpiredEvent).AssemblyQualifiedName!,
-                    serialized,
-                    _timeProvider));
+                                       EventTypeRegistry.GetKey(typeof(BookingExpiredEvent)),
+                                       serialized,
+                                 _timeProvider)
+);
             }
 
             await context.OutboxMessages.AddRangeAsync(outboxMessages, ct);
