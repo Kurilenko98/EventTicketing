@@ -45,6 +45,21 @@ public class OutboxProcessorJob
 
             try
             {
+                // Проверяем Inbox
+                var alreadyProcessed = await messageContext.InboxMessages
+                    .AsNoTracking()
+                    .AnyAsync(m => m.Id == message.Id, cancellationToken);
+
+                if (alreadyProcessed)
+                {
+                    _logger.LogDebug("Outbox message {MessageId} already processed (found in Inbox). Skipping.", message.Id);
+                    message.MarkAsProcessed(_timeProvider);
+                    messageContext.Entry(message).State = EntityState.Modified;
+                    await messageContext.SaveChangesAsync(cancellationToken);
+                    continue;
+                }
+
+                // Десериализация и публикация
                 object domainEvent;
                 try
                 {
@@ -52,20 +67,21 @@ public class OutboxProcessorJob
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex,
-                        "Failed to deserialize Outbox message {MessageId} type {Type}. Payload (truncated): {Payload}",
-                        message.Id,
-                        message.Type,
-                        message.Data.Length > 500 ? message.Data.Substring(0, 500) : message.Data);
+                    _logger.LogError(ex, "Failed to deserialize Outbox message {MessageId}", message.Id);
                     message.MarkAsFailed($"Deserialization error: {ex.Message}");
-                    messageContext.Entry(message).Property(nameof(message.Error)).IsModified = true;
-                    messageContext.Entry(message).Property(nameof(message.RetryCount)).IsModified = true;
+                    messageContext.Entry(message).State = EntityState.Modified;
                     await messageContext.SaveChangesAsync(cancellationToken);
                     continue;
                 }
 
+                // Атомарно: публикация + запись в Inbox
+                await using var tx = await messageContext.Database.BeginTransactionAsync(cancellationToken);
                 await mediator.Publish(domainEvent, cancellationToken);
+                messageContext.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
                 message.MarkAsProcessed(_timeProvider);
+                await messageContext.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+
                 _logger.LogInformation("Processed outbox message {MessageId}", message.Id);
             }
             catch (Exception ex)

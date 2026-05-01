@@ -27,6 +27,7 @@ namespace EventTicketing.Infrastructure.Persistence
         public DbSet<Ticket> Tickets { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
+        public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -165,6 +166,12 @@ namespace EventTicketing.Infrastructure.Persistence
                 e.Property(x => x.Key).IsRequired().HasMaxLength(100);
                 e.Property(x => x.ResponseJson).IsRequired().HasColumnType("jsonb");
                 e.HasIndex(x => x.OccurredAt).HasDatabaseName("IX_IdempotentRequests_OccurredAt");
+            });
+            builder.Entity<InboxMessage>(e =>
+            {
+                e.HasKey(m => m.Id);
+                e.Property(m => m.MessageType).IsRequired().HasMaxLength(500);
+                e.Property(m => m.ProcessedAt).IsRequired();
             });
         }
     }

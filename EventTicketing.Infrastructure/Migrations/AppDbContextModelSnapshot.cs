@@ -298,6 +298,25 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.ToTable("AspNetUsers", "public");
                 });
 
+            modelBuilder.Entity("EventTicketing.Domain.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MessageType")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("InboxMessages", "public");
+                });
+
             modelBuilder.Entity("EventTicketing.Domain.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
