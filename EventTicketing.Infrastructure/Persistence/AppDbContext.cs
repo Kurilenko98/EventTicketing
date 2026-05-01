@@ -88,11 +88,12 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(tt => tt.Quantity).IsRequired();
                 entity.Property(tt => tt.Remaining).IsRequired();
 
-                entity.Property(tt => tt.xmin)
-                    .HasColumnName("xmin")
-                    .HasColumnType("xid")
-                    .IsConcurrencyToken()
-                    .ValueGeneratedOnAddOrUpdate();
+                entity.Property<uint>("xmin")
+    .HasColumnName("xmin")
+    .HasColumnType("xid")
+    .IsConcurrencyToken()
+    .ValueGeneratedOnAddOrUpdate();
+
 
                 entity.HasMany(tt => tt.BookingItems)
                       .WithOne(bi => bi.TicketType)
@@ -108,11 +109,11 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(b => b.CreatedAt).IsRequired();
                 entity.Property(b => b.ExpiresAt).IsRequired();
 
-                entity.Property(b => b.xmin)
-                    .HasColumnName("xmin")
-                    .HasColumnType("xid")
-                    .IsConcurrencyToken()
-                    .ValueGeneratedOnAddOrUpdate();
+                entity.Property<uint>("xmin")       // <-- shadow property
+    .HasColumnName("xmin")
+    .HasColumnType("xid")
+    .IsConcurrencyToken()
+    .ValueGeneratedOnAddOrUpdate();
 
                 entity.HasMany(b => b.Items)
                       .WithOne(bi => bi.Booking)
