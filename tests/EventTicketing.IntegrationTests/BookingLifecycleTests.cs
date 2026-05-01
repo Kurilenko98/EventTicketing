@@ -44,6 +44,8 @@ public class BookingLifecycleTests : IntegrationTestBase
             Content = JsonContent.Create(createRequest)
         };
         createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         var createResponse = await Client.SendAsync(createHttpRequest);
         createResponse.EnsureSuccessStatusCode();
         var createResult = await createResponse.Content.ReadFromJsonAsync<CreateBookingResult>();
@@ -58,6 +60,8 @@ public class BookingLifecycleTests : IntegrationTestBase
         // 3. Подтверждение брони
         using var confirmRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult!.BookingId}/confirm");
         confirmRequest.Headers.Add("X-User-Id", userId.ToString());
+        confirmRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         var confirmResponse = await Client.SendAsync(confirmRequest);
         if (!confirmResponse.IsSuccessStatusCode)
         {
@@ -79,13 +83,15 @@ public class BookingLifecycleTests : IntegrationTestBase
         // 5. Отмена брони
         using var cancelRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult.BookingId}/cancel");
         cancelRequest.Headers.Add("X-User-Id", userId.ToString());
+        cancelRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         var cancelResponse = await Client.SendAsync(cancelRequest);
         cancelResponse.EnsureSuccessStatusCode();
 
         // Даём Outbox обработать событие
         await ProcessOutboxMessagesAsync();
 
-        // 6 & 7. Проверка финального состояния
+        // 6. Проверка финального состояния
         await ExecuteDbContextAsync(async db =>
         {
             var ticketType = await db.TicketTypes.FindAsync(ticketTypeId);

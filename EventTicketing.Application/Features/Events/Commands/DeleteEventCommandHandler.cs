@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
-public class DeleteEventCommandHandler : IIdempotentCommand
+public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Unit>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
@@ -25,7 +25,7 @@ public class DeleteEventCommandHandler : IIdempotentCommand
         _currentUserService = currentUserService;
     }
 
-    public async Task Handle(DeleteEventCommand request, CancellationToken cancellationToken)
+    public async Task<Unit> Handle(DeleteEventCommand request, CancellationToken cancellationToken)
     {
         var ev = await _context.Set<Event>()
     .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken);
@@ -51,6 +51,6 @@ public class DeleteEventCommandHandler : IIdempotentCommand
 
         await _cacheService.RemoveAsync($"{CacheConstants.EventDetailKeyPrefix}:{request.Id}", cancellationToken);
         await _cacheService.RemoveByPatternAsync($"{CacheConstants.EventsListKeyPrefix}:*", cancellationToken);
-
+        return Unit.Value;
     }
 }

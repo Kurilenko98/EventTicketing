@@ -8,6 +8,7 @@ namespace EventTicketing.IntegrationTests;
 
 public class AuthControllerTests : IntegrationTestBase
 {
+
     public AuthControllerTests(CustomWebApplicationFactory factory) : base(factory) { }
 
     [Fact]

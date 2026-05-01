@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
-public class UpdateEventCommandHandler : IIdempotentCommand
+public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Unit>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
@@ -25,7 +25,7 @@ public class UpdateEventCommandHandler : IIdempotentCommand
         _currentUserService = currentUserService;
     }
 
-    public async Task Handle(UpdateEventCommand request, CancellationToken cancellationToken)
+    public async Task<Unit> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
     {
         var ev = await _context.Set<Event>()
             .Include(e => e.TicketTypes)
@@ -86,5 +86,6 @@ public class UpdateEventCommandHandler : IIdempotentCommand
 
         await _cacheService.RemoveAsync($"{CacheConstants.EventDetailKeyPrefix}:{request.Id}", cancellationToken);
         await _cacheService.RemoveByPatternAsync($"{CacheConstants.EventsListKeyPrefix}:*", cancellationToken);
+        return Unit.Value;
     }
 }

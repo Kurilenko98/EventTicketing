@@ -13,7 +13,7 @@ using System.Text.Json;
 namespace EventTicketing.Infrastructure.Behaviors;
 
 public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IIdempotentCommand<TResponse>
+    where TRequest : IIdempotentMarker
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -36,7 +36,11 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
     {
         var httpContext = _httpContextAccessor.HttpContext;
         if (httpContext == null)
-            throw new InvalidOperationException("HttpContext is not available.");
+        {
+            _logger.LogDebug("No HttpContext available, skipping idempotency check.");
+            return await next();
+        }
+
 
         var key = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
         if (string.IsNullOrEmpty(key))

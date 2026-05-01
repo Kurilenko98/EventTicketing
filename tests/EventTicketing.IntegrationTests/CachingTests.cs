@@ -66,6 +66,7 @@ public class CachingTests : IntegrationTestBase
         };
         updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
         updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+        updateRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         var updateResponse = await Client.SendAsync(updateRequest);
         if (!updateResponse.IsSuccessStatusCode)
@@ -88,6 +89,7 @@ public class CachingTests : IntegrationTestBase
         var content = await response.Content.ReadAsStringAsync();
         content.Should().Contain("Page number must be greater than or equal to 1.");
     }
+
     private async Task<(Guid EventId, Guid TicketTypeId)> CreateEventAndTicketType(int quantity, Guid organizerId)
     {
         using var scope = Services.CreateScope();
@@ -114,6 +116,8 @@ public class CachingTests : IntegrationTestBase
             Content = JsonContent.Create(createRequest)
         };
         createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         var createResponse = await Client.SendAsync(createHttpRequest);
         createResponse.EnsureSuccessStatusCode();
 
@@ -122,7 +126,7 @@ public class CachingTests : IntegrationTestBase
             DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Updated Location",
             new List<TicketTypeUpdateInput>
             {
-            new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 5)
+                new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 5)
             });
 
         using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
@@ -131,6 +135,7 @@ public class CachingTests : IntegrationTestBase
         };
         updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
         updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+        updateRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         var updateResponse = await Client.SendAsync(updateRequest);
         updateResponse.EnsureSuccessStatusCode();
@@ -154,18 +159,24 @@ public class CachingTests : IntegrationTestBase
             Content = JsonContent.Create(createRequest)
         };
         createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         await Client.SendAsync(createHttpRequest);
 
         var updateCommand = new UpdateEventCommand(
-            eventId, "Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
-            new List<TicketTypeUpdateInput>());
-
+    eventId, "Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
+    new List<TicketTypeUpdateInput>
+    {
+        // Указываем новый тип билета, которого нет в БД -> старый будет удалён
+        new TicketTypeUpdateInput(null, "NewType", 50, 10)
+    });
         using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
         {
             Content = JsonContent.Create(updateCommand)
         };
         updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
         updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+        updateRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         var updateResponse = await Client.SendAsync(updateRequest);
         updateResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -186,20 +197,25 @@ public class CachingTests : IntegrationTestBase
             Content = JsonContent.Create(createRequest)
         };
         createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         await Client.SendAsync(createHttpRequest);
 
         var updateCommand = new UpdateEventCommand(
             eventId, "New Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
             new List<TicketTypeUpdateInput>
             {
-            new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 15)
+                new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 15)
             });
+
         using var updateRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/events/{eventId}")
         {
             Content = JsonContent.Create(updateCommand)
         };
         updateRequest.Headers.Add("X-User-Id", organizerId.ToString());
         updateRequest.Headers.Add("X-Roles", Roles.Organizer);
+        updateRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         var updateResponse = await Client.SendAsync(updateRequest);
         updateResponse.EnsureSuccessStatusCode();
 

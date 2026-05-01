@@ -66,6 +66,7 @@ public class BookingConcurrencyTests : IntegrationTestBase
             Content = JsonContent.Create(request)
         };
         httpRequest.Headers.Add("X-User-Id", userId.ToString());
+        httpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         var response = await Client.SendAsync(httpRequest);
         return (response.IsSuccessStatusCode, response.StatusCode);

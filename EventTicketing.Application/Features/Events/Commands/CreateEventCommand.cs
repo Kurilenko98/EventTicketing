@@ -10,6 +10,6 @@ public record CreateEventCommand(
     DateTime StartDate,
     DateTime EndDate,
     string Location,
-    List<TicketTypeInput> TicketTypes) : IIdempotentCommand<Guid>;
+    List<TicketTypeInput> TicketTypes) : IRequest<Guid>, IIdempotentCommand<Guid>;
 
 public record TicketTypeInput(string Name, decimal Price, int Quantity);

@@ -1,9 +1,10 @@
-﻿using MediatR;
+﻿namespace EventTicketing.Application.Common.Behaviors;
 
-namespace EventTicketing.Application.Common.Behaviors;
+/// <summary>Общий маркер для команд, требующих идемпотентной обработки.</summary>
+public interface IIdempotentMarker { }
 
-// Базовый не-генерический интерфейс для команд, возвращающих Unit
-public interface IIdempotentCommand : IRequest, IIdempotentCommand<Unit> { }
+/// <summary>Маркер для идемпотентной команды без возвращаемого значения (Unit).</summary>
+public interface IIdempotentCommand : IIdempotentMarker { }
 
-// Генерический интерфейс для команд с возвращаемым значением
-public interface IIdempotentCommand<out TResponse> : IRequest<TResponse> { }
+/// <summary>Маркер для идемпотентной команды с возвращаемым значением.</summary>
+public interface IIdempotentCommand<out TResponse> : IIdempotentMarker { }

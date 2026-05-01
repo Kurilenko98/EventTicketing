@@ -130,6 +130,36 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.ToTable("Events", "public");
                 });
 
+            modelBuilder.Entity("EventTicketing.Domain.Entities.IdempotentRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("IX_IdempotentRequests_Key");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("IX_IdempotentRequests_OccurredAt");
+
+                    b.ToTable("IdempotentRequests", "public");
+                });
+
             modelBuilder.Entity("EventTicketing.Domain.Entities.Ticket", b =>
                 {
                     b.Property<Guid>("Id")

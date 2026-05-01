@@ -4,7 +4,8 @@ using MediatR;
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record CreateBookingCommand(Guid UserId, Guid EventId, Guid TicketTypeId, int Quantity)
-    : IIdempotentCommand<CreateBookingResult>, IConcurrentCommand;
+    : IRequest<CreateBookingResult>, IConcurrentCommand, IIdempotentCommand<CreateBookingResult>;
 
     public record CreateBookingResult(Guid BookingId, DateTimeOffset ExpiresAt);
+
 }

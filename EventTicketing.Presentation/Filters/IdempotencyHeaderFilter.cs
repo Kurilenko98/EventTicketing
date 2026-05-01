@@ -7,9 +7,18 @@ namespace EventTicketing.Presentation.Filters;
 public class IdempotencyHeaderFilter : IAsyncActionFilter
 {
     private const string HeaderName = "Idempotency-Key";
+    private static readonly string[] ExcludedPaths = { "/api/auth/register", "/api/auth/login" };
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
+
+        var requestPath = context.HttpContext.Request.Path.Value?.ToLower();
+        if (ExcludedPaths.Contains(requestPath))
+        {
+            await next();
+            return;
+        }
+
         if (IsMutating(context.HttpContext.Request.Method) &&
     !context.HttpContext.Request.Headers.ContainsKey(HeaderName))
         {
