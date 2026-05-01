@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Constants;
+﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Constants;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
-public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand>
+public class UpdateEventCommandHandler : IIdempotentCommand
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;

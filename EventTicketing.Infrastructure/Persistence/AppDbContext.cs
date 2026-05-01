@@ -6,6 +6,7 @@ using EventTicketing.Domain.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Persistence
@@ -25,6 +26,7 @@ namespace EventTicketing.Infrastructure.Persistence
         public DbSet<BookingItem> BookingItems { get; set; }
         public DbSet<Ticket> Tickets { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
+        public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -154,6 +156,15 @@ namespace EventTicketing.Infrastructure.Persistence
                 entity.Property(m => m.ProcessedAt);
                 entity.Property(m => m.Error).HasMaxLength(1000);
                 entity.Property(m => m.RetryCount).IsRequired();
+            });
+
+            builder.Entity<IdempotentRequest>(e =>
+            {
+                e.HasKey(x => x.Id);
+                e.HasIndex(x => x.Key).IsUnique().HasDatabaseName("IX_IdempotentRequests_Key");
+                e.Property(x => x.Key).IsRequired().HasMaxLength(100);
+                e.Property(x => x.ResponseJson).IsRequired().HasColumnType("jsonb");
+                e.HasIndex(x => x.OccurredAt).HasDatabaseName("IX_IdempotentRequests_OccurredAt");
             });
         }
     }

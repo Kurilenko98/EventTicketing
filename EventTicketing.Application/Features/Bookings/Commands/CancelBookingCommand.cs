@@ -4,5 +4,5 @@ using MediatR;
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record CancelBookingCommand(Guid BookingId, Guid UserId)
-        : IRequest<Unit>, IConcurrentCommand;
+    : IIdempotentCommand, IConcurrentCommand;
 }

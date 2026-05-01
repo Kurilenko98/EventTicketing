@@ -4,6 +4,7 @@ using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Presentation.Filters;
 using EventTicketing.Presentation.Middleware;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -23,9 +24,10 @@ builder.Host.UseSerilog((context, config) =>
           .WriteTo.Console();
 });
 
-// Добавление сервисов
-builder.Services.AddControllers();
-
+builder.Services.AddControllers(opt =>
+{
+    opt.Filters.Add<IdempotencyHeaderFilter>();
+});
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddHangfireServer();
@@ -75,6 +77,7 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddSingleton(TimeProvider.System);
+
 
 builder.Services.AddInfrastructure(builder.Configuration);
 

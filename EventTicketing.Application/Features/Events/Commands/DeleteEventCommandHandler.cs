@@ -1,14 +1,15 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Constants;
+using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using EventTicketing.Application.Common.Constants;
-using EventTicketing.Domain.Constants;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
-public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
+public class DeleteEventCommandHandler : IIdempotentCommand
 {
     private readonly IApplicationDbContext _context;
     private readonly ICacheService _cacheService;
@@ -50,5 +51,6 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand>
 
         await _cacheService.RemoveAsync($"{CacheConstants.EventDetailKeyPrefix}:{request.Id}", cancellationToken);
         await _cacheService.RemoveByPatternAsync($"{CacheConstants.EventsListKeyPrefix}:*", cancellationToken);
+
     }
 }

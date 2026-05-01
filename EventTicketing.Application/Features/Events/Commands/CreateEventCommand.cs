@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Behaviors;
+using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
@@ -9,6 +10,6 @@ public record CreateEventCommand(
     DateTime StartDate,
     DateTime EndDate,
     string Location,
-    List<TicketTypeInput> TicketTypes) : IRequest<Guid>;
+    List<TicketTypeInput> TicketTypes) : IIdempotentCommand<Guid>;
 
 public record TicketTypeInput(string Name, decimal Price, int Quantity);

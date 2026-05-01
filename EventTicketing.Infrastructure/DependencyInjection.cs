@@ -81,8 +81,13 @@ namespace EventTicketing.Infrastructure
                 return ConnectionMultiplexer.Connect(config);
             });
             services.AddScoped<ICacheService, RedisCacheService>();
+
+            // В методе AddInfrastructure, после регистрации IApplicationDbContext и ScopedRetryBehavior:
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
+
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
 
+            
 
             return services;
         }
