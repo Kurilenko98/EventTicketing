@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using EventTicketing.Domain.Events;
+using System.Text.Json;
 
 namespace EventTicketing.Domain.Outbox;
 
@@ -10,6 +11,9 @@ public static class EventTypeRegistry
     { "BookingCancelled",     (typeof(Events.BookingCancelledEvent),   null) },
     { "BookingExpired",       (typeof(Events.BookingExpiredEvent),     null) },
     { "EventCapacityChanged", (typeof(Events.EventCapacityChangedEvent), null) },
+    { "EventCreated", (typeof(EventCreatedEvent), null) },
+{ "EventUpdated", (typeof(EventUpdatedEvent), null) },
+{ "EventDeleted", (typeof(EventDeletedEvent), null) },
 };
 
     private static readonly IReadOnlyDictionary<Type, string> _typeToKey =

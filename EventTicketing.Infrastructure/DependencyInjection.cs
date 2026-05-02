@@ -25,8 +25,11 @@ namespace EventTicketing.Infrastructure
             services.AddHttpContextAccessor();
             services.AddScoped<ICurrentUserService, CurrentUserService>();
 
-            services.AddDbContext<AppDbContext>(options =>
-                options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            services.AddScoped<DispatchDomainEventsInterceptor>();
+
+            services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+                options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
+                       .AddInterceptors(serviceProvider.GetRequiredService<DispatchDomainEventsInterceptor>()));
 
             services.AddIdentity<ApplicationUser, IdentityRole<Guid>>()
                 .AddEntityFrameworkStores<AppDbContext>()

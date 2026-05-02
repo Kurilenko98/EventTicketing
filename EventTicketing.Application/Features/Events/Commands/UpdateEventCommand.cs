@@ -1,4 +1,4 @@
-﻿using EventTicketing.Application.Common.Behaviors;
+﻿using EventTicketing.Domain.Common;
 using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
@@ -10,6 +10,6 @@ public record UpdateEventCommand(
     DateTimeOffset StartDate,
     DateTimeOffset EndDate,
     string Location,
-    List<TicketTypeUpdateInput> TicketTypes) : IRequest<Unit>, IIdempotentCommand;
+    List<TicketTypeUpdateInput> TicketTypes) : IRequest<Unit>;
 
-public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity);
+public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity) : ITicketTypeInput;
