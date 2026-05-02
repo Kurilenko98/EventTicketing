@@ -25,7 +25,7 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
         foreach (var ttInput in request.TicketTypes)
             ev.TicketTypes.Add(new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id));
 
-        _context.Set<Event>().Add(ev);
+        _context.Add(ev);
         await _context.SaveChangesAsync(cancellationToken);
         return ev.Id;
     }

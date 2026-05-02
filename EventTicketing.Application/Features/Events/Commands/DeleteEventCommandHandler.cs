@@ -34,7 +34,7 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
             throw new BusinessRuleViolationException("Cannot delete an event that already has bookings.");
 
         ev.Delete();
-        _context.Set<Event>().Remove(ev);
+        _context.Remove(ev);
         await _context.SaveChangesAsync(cancellationToken);
 
         return Unit.Value;

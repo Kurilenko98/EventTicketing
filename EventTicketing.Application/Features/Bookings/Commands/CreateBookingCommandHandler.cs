@@ -32,8 +32,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (ev.StartDate <= _timeProvider.GetUtcNow())
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
-        var ticketType = await _context.Set<TicketType>()
-            .FromSqlRaw(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
+        var ticketType = await _context.FromSqlRaw<TicketType>(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
                           FROM public.""TicketTypes"" WHERE ""Id"" = @id FOR UPDATE",
                 new NpgsqlParameter("id", request.TicketTypeId))
             .FirstOrDefaultAsync(cancellationToken);
@@ -47,7 +46,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         var booking = new Booking(request.UserId, _timeProvider);
         booking.AddItem(request.TicketTypeId, request.Quantity);
 
-        _context.Set<Booking>().Add(booking);
+        _context.Add(booking);
         await _context.SaveChangesAsync(cancellationToken);
 
         await _mediator.Publish(new EventCapacityChangedEvent(request.EventId), cancellationToken);

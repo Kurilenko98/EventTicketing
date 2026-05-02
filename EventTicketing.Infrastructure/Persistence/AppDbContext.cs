@@ -28,6 +28,16 @@ namespace EventTicketing.Infrastructure.Persistence
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
         public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+        IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
+
+        void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
+
+        void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
+
+        void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
+
+        IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
+            base.Set<T>().FromSqlRaw(sql, parameters);
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {

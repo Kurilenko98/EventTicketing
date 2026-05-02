@@ -64,7 +64,7 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
 
             TResponse response = await next();
 
-            _dbContext.Set<IdempotentRequest>().Add(new IdempotentRequest(key, JsonSerializer.Serialize(response, _jsonOptions), DateTime.UtcNow));
+            _dbContext.Add(new IdempotentRequest(key, JsonSerializer.Serialize(response, _jsonOptions), DateTime.UtcNow));
             await _dbContext.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 

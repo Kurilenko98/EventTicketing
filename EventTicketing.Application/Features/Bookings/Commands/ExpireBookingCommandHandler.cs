@@ -38,8 +38,7 @@ public class ExpireBookingCommandHandler : IRequestHandler<ExpireBookingCommand>
             .OrderBy(id => id)
             .ToArray();
 
-        var ticketTypes = await _context.Set<TicketType>()
-            .FromSqlRaw(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
+        var ticketTypes = await _context.FromSqlRaw<TicketType>(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
                           FROM public.""TicketTypes"" WHERE ""Id"" = ANY(@ids) FOR UPDATE",
                 new NpgsqlParameter("ids", ticketTypeIds))
             .ToDictionaryAsync(tt => tt.Id, cancellationToken);
