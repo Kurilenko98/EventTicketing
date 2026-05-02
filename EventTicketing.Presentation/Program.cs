@@ -4,8 +4,8 @@ using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Presentation.ExceptionHandling;
 using EventTicketing.Presentation.Filters;
-using EventTicketing.Presentation.Middleware;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Identity;
@@ -28,6 +28,8 @@ builder.Services.AddControllers(opt =>
 {
     opt.Filters.Add<IdempotencyHeaderFilter>();
 });
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddHangfireServer();
@@ -94,10 +96,8 @@ if (app.Environment.IsDevelopment())
 }
 app.UseSerilogRequestLogging();
 
-app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
-
 app.UseCors("AllowAll");
-
+app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
