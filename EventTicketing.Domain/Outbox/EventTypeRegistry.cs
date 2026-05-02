@@ -5,12 +5,12 @@ namespace EventTicketing.Domain.Outbox;
 public static class EventTypeRegistry
 {
     private static readonly Dictionary<string, (Type Type, Func<JsonElement, object>? Migrator)> _registry = new()
-    {
-        { "BookingConfirmed",      (typeof(Events.BookingConfirmedEvent),    null) },
-        { "BookingCancelled",     (typeof(Events.BookingCancelledEvent),   null) },
-        { "BookingExpired",       (typeof(Events.BookingExpiredEvent),     null) },
-        { "EventCapacityChanged", (typeof(Events.EventCapacityChangedEvent), null) },
-    };
+{
+    { "BookingConfirmed",      (typeof(Events.BookingConfirmedEvent),    null) },
+    { "BookingCancelled",     (typeof(Events.BookingCancelledEvent),   null) },
+    { "BookingExpired",       (typeof(Events.BookingExpiredEvent),     null) },
+    { "EventCapacityChanged", (typeof(Events.EventCapacityChangedEvent), null) },
+};
 
     private static readonly IReadOnlyDictionary<Type, string> _typeToKey =
         _registry.ToDictionary(kvp => kvp.Value.Type, kvp => kvp.Key);

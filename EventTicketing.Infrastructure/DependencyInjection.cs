@@ -82,12 +82,14 @@ namespace EventTicketing.Infrastructure
             });
             services.AddScoped<ICacheService, RedisCacheService>();
 
-            // В методе AddInfrastructure, после регистрации IApplicationDbContext и ScopedRetryBehavior:
+            // Идемпотентность открывает транзакцию первой, если команда этого требует
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
-
+            // TransactionBehavior добавляет транзакцию только если ее еще нет (проверяет CurrentTransaction)
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+            // Повторные попытки при конфликтах конкурентности — после всех транзакционных оберток
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
 
-            
+
 
             return services;
         }

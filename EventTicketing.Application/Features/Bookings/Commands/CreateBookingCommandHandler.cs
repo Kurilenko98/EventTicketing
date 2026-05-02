@@ -4,6 +4,7 @@ using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
@@ -32,16 +33,16 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
         var ticketType = await _context.Set<TicketType>()
-            .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId && tt.EventId == request.EventId, cancellationToken);
+            .FromSqlRaw(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
+                          FROM public.""TicketTypes"" WHERE ""Id"" = @id FOR UPDATE",
+                new NpgsqlParameter("id", request.TicketTypeId))
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (ticketType == null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
 
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
-
-        // Попытка резервирования изменила Remaining, EF отследит это автоматически
-        // (строка ручного EntityState.Modified удалена)
 
         var booking = new Booking(request.UserId, _timeProvider);
         booking.AddItem(request.TicketTypeId, request.Quantity);

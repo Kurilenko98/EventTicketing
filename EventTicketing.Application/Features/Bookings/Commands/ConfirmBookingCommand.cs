@@ -4,7 +4,6 @@ using MediatR;
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record ConfirmBookingCommand(Guid BookingId, Guid UserId)
-    : IRequest<ConfirmBookingResult>, IConcurrentCommand, IIdempotentCommand<ConfirmBookingResult>;
-
+    : IRequest<ConfirmBookingResult>, IIdempotentCommand<ConfirmBookingResult>, IConcurrentCommand, ITransactionalCommand;
     public record ConfirmBookingResult(List<string> TicketNumbers);
 }
