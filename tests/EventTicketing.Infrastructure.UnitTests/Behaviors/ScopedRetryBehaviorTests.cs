@@ -10,17 +10,17 @@ namespace EventTicketing.Infrastructure.UnitTests.Behaviors;
 
 public class ScopedRetryBehaviorTests
 {
-    private static Mock<IServiceScopeFactory> CreateMockScopeFactory(Mock<ISender>? customSender = null)
+    private static Mock<IServiceScopeFactory> CreateMockScopeFactory(IRequestHandler<TestCommand, Unit> handler)
     {
         var mockScopeFactory = new Mock<IServiceScopeFactory>();
         var mockScope = new Mock<IServiceScope>();
         var mockServiceProvider = new Mock<IServiceProvider>();
 
-        customSender ??= new Mock<ISender>();
-
         mockScopeFactory.Setup(f => f.CreateScope()).Returns(mockScope.Object);
         mockScope.Setup(s => s.ServiceProvider).Returns(mockServiceProvider.Object);
-        mockServiceProvider.Setup(sp => sp.GetService(typeof(ISender))).Returns(customSender.Object);
+        mockServiceProvider
+            .Setup(sp => sp.GetService(typeof(IRequestHandler<TestCommand, Unit>)))
+            .Returns(handler);
 
         return mockScopeFactory;
     }
@@ -28,9 +28,14 @@ public class ScopedRetryBehaviorTests
     [Fact]
     public async Task Handle_WhenConcurrencyException_CreatesNewScopeAndRetriesOnce()
     {
-        var mockScopeFactory = CreateMockScopeFactory();
+        var handlerMock = new Mock<IRequestHandler<TestCommand, Unit>>();
+        handlerMock.Setup(h => h.Handle(It.IsAny<TestCommand>(), It.IsAny<CancellationToken>()))
+                   .ReturnsAsync(Unit.Value);
+
+        var mockScopeFactory = CreateMockScopeFactory(handlerMock.Object);
         var behavior = new ScopedRetryBehavior<TestCommand, Unit>(mockScopeFactory.Object);
 
+        var command = new TestCommand();
         int callCount = 0;
         RequestHandlerDelegate<Unit> next = () =>
         {
@@ -40,30 +45,37 @@ public class ScopedRetryBehaviorTests
             return Task.FromResult(Unit.Value);
         };
 
-        await behavior.Handle(new TestCommand(), next, CancellationToken.None);
+        await behavior.Handle(command, next, CancellationToken.None);
 
-        Assert.Equal(1, callCount);   // оригинальный next вызван ровно 1 раз
+        Assert.Equal(1, callCount);
+        // Проверка ссылочной идентичности: повторная попытка должна использовать тот же экземпляр
+        handlerMock.Verify(h => h.Handle(
+            It.Is<TestCommand>(c => ReferenceEquals(c, command)),
+            It.IsAny<CancellationToken>()),
+            Times.Once);
         mockScopeFactory.Verify(f => f.CreateScope(), Times.Once);
     }
 
     [Fact]
     public async Task Handle_WhenMaxRetriesExceeded_ThrowsException()
     {
-        // Создаём мок Sender, который всегда выбрасывает DbUpdateConcurrencyException
-        var mockSender = new Mock<ISender>();
-        mockSender
-            .Setup(s => s.Send(It.IsAny<TestCommand>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new DbUpdateConcurrencyException("concurrency"));
+        var handlerMock = new Mock<IRequestHandler<TestCommand, Unit>>();
+        handlerMock.Setup(h => h.Handle(It.IsAny<TestCommand>(), It.IsAny<CancellationToken>()))
+                   .ThrowsAsync(new DbUpdateConcurrencyException("concurrency"));
 
-        var mockScopeFactory = CreateMockScopeFactory(mockSender);
+        var mockScopeFactory = CreateMockScopeFactory(handlerMock.Object);
         var behavior = new ScopedRetryBehavior<TestCommand, Unit>(mockScopeFactory.Object);
 
+        var command = new TestCommand();
         RequestHandlerDelegate<Unit> next = () => throw new DbUpdateConcurrencyException("concurrency");
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            behavior.Handle(new TestCommand(), next, CancellationToken.None));
+            behavior.Handle(command, next, CancellationToken.None));
 
-        // Проверяем, что новых scope было создано ровно столько, сколько попыток (3)
+        handlerMock.Verify(h => h.Handle(
+            It.Is<TestCommand>(c => ReferenceEquals(c, command)),
+            It.IsAny<CancellationToken>()),
+            Times.Exactly(4));
         mockScopeFactory.Verify(f => f.CreateScope(), Times.Exactly(4));
     }
 }
