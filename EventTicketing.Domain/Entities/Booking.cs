@@ -4,10 +4,8 @@ using EventTicketing.Domain.Events;
 
 namespace EventTicketing.Domain.Entities
 {
-    public class Booking : IHasDomainEvents
+    public class Booking : BaseEntity
     {
-        private readonly List<object> _domainEvents = new();
-
         public Guid Id { get; private set; }
         public Guid UserId { get; private set; }
         public BookingStatus Status { get; private set; }
@@ -15,9 +13,6 @@ namespace EventTicketing.Domain.Entities
         public DateTimeOffset ExpiresAt { get; private set; }
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
         public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
-
-
-        public IReadOnlyCollection<object> DomainEvents => _domainEvents.AsReadOnly();
 
         public Booking(Guid userId, TimeProvider timeProvider)
         {
@@ -46,8 +41,7 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Confirmed;
             GenerateTickets();
-
-            _domainEvents.Add(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
+            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
         }
 
         public void Cancel()
@@ -61,9 +55,8 @@ namespace EventTicketing.Domain.Entities
                     ticket.Refund();
             }
 
-            _domainEvents.Add(new BookingCancelledEvent(Id,
+            AddDomainEvent(new BookingCancelledEvent(Id,
                 Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
-
             Status = BookingStatus.Cancelled;
         }
 
@@ -72,13 +65,10 @@ namespace EventTicketing.Domain.Entities
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
 
-            _domainEvents.Add(new BookingExpiredEvent(Id,
+            AddDomainEvent(new BookingExpiredEvent(Id,
                 Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
-
             Status = BookingStatus.Expired;
         }
-
-        public void ClearDomainEvents() => _domainEvents.Clear();
 
         private void GenerateTickets()
         {

@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Exceptions;
 
 namespace EventTicketing.Domain.Entities
 {
-    public class TicketType
+    public class TicketType : BaseEntity
     {
         public Guid Id { get; private set; }
         public string Name { get; private set; }
@@ -13,7 +14,6 @@ namespace EventTicketing.Domain.Entities
         public int Remaining { get; private set; }
         public Guid EventId { get; private set; }
         public Event Event { get; private set; }
-
 
         public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
 

@@ -52,12 +52,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             // Удаляем существующие регистрации DbContext
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
+            // Регистрируем интерцептор, если ещё не зарегистрирован (на случай, если он не добавлен в тестовый DI)
+            services.TryAddScoped<DispatchDomainEventsInterceptor>();
 
-            // Регистрируем DbContext с контейнерной строкой подключения
-            services.AddDbContext<AppDbContext>(options =>
+            services.AddDbContext<AppDbContext>((sp, options) =>
                 options.UseNpgsql(_postgres.GetConnectionString())
                        .EnableSensitiveDataLogging()
-                       .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information));
+                       .LogTo(Console.WriteLine, Microsoft.Extensions.Logging.LogLevel.Information)
+                       .AddInterceptors(sp.GetRequiredService<DispatchDomainEventsInterceptor>()));
 
             // Подменяем TimeProvider на контролируемый
             services.RemoveAll<TimeProvider>();
@@ -84,7 +86,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
             services.AddTransient<OutboxProcessorJob>();
-            services.AddTransient(typeof(INotificationHandler<>), typeof(Helpers.NullDomainEventHandler<>));
+            //services.AddTransient(typeof(INotificationHandler<>), typeof(Helpers.NullDomainEventHandler<>));
         });
     }
 

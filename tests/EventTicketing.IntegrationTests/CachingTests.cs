@@ -69,12 +69,13 @@ public class CachingTests : IntegrationTestBase
         updateRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
         var updateResponse = await Client.SendAsync(updateRequest);
+
         if (!updateResponse.IsSuccessStatusCode)
         {
             var errorContent = await updateResponse.Content.ReadAsStringAsync();
             throw new Exception($"Update failed with status {updateResponse.StatusCode}: {errorContent}");
         }
-
+        await ProcessOutboxMessagesAsync();
         // Третий запрос — кэш сброшен
         var response3 = await Client.GetAsync($"/api/events/{ev.Id}");
         var event3 = await response3.Content.ReadFromJsonAsync<EventDetailDto>();

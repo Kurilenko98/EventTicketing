@@ -42,7 +42,7 @@ namespace EventTicketing.Infrastructure.Persistence
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var domainEntities = ChangeTracker
-                .Entries<IHasDomainEvents>()
+                .Entries<BaseEntity>()
                 .Where(e => e.Entity.DomainEvents.Count > 0)
                 .ToList();
 
