@@ -1,5 +1,6 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Models;
+using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
@@ -9,7 +10,20 @@ public record GetEventsQuery(
     string? SearchTerm = null,
     DateTimeOffset? FromDate = null,
     DateTimeOffset? ToDate = null,
-    string? Location = null) : IRequest<PaginatedList<EventDto>>;
+    string? Location = null
+) : ICachedQuery<PaginatedList<EventDto>>
+{
+    private bool HasFilters =>
+        !string.IsNullOrWhiteSpace(SearchTerm) ||
+        FromDate.HasValue ||
+        ToDate.HasValue ||
+        !string.IsNullOrWhiteSpace(Location);
+
+    public string CacheKey => $"events:list:{PageNumber}:{PageSize}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(5);
+    public bool BypassCache => HasFilters;
+}
+
 
 public record EventDto(
     Guid Id,

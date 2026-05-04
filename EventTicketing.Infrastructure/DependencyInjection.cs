@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
@@ -92,6 +93,8 @@ namespace EventTicketing.Infrastructure
 
             // Транзакция, если ещё не открыта
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+
+            services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
             return services;
         }

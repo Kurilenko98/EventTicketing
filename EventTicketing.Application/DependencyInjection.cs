@@ -1,4 +1,6 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Events.Queries;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +17,10 @@ namespace EventTicketing.Application
 
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(Common.Behaviors.ValidationBehavior<,>));
             // ConcurrencyRetryBehavior теперь регистрируется в Infrastructure
+
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+
+            
 
             return services;
         }

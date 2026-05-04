@@ -1,8 +1,15 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Interfaces;
+using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
-public record GetEventByIdQuery(Guid Id) : IRequest<EventDetailDto>;
+public record GetEventByIdQuery(Guid Id) : ICachedQuery<EventDetailDto>
+{
+    public string CacheKey => $"events:detail:{Id}";
+    public TimeSpan? Expiration => TimeSpan.FromMinutes(10);
+    public bool BypassCache => false;
+}
+
 
 public record EventDetailDto(
     Guid Id,
