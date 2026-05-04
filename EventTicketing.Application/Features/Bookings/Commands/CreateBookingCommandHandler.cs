@@ -3,8 +3,7 @@ using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
+using Microsoft.EntityFrameworkCore; 
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
@@ -32,10 +31,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (ev.StartDate <= _timeProvider.GetUtcNow())
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
-        var ticketType = await _context.FromSqlRaw<TicketType>(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
-                          FROM public.""TicketTypes"" WHERE ""Id"" = @id FOR UPDATE",
-                new NpgsqlParameter("id", request.TicketTypeId))
-            .FirstOrDefaultAsync(cancellationToken);
+        var ticketType = await _context.Set<TicketType>()
+    .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
 
         if (ticketType == null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);

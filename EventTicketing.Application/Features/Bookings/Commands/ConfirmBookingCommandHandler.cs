@@ -38,17 +38,6 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             return new ConfirmBookingResult(numbers);
         }
 
-        var ticketTypeIds = booking.Items
-            .Select(i => i.TicketTypeId)
-            .Distinct()
-            .OrderBy(id => id)
-            .ToArray();
-
-        await _context.FromSqlRaw<TicketType>(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
-                          FROM public.""TicketTypes"" WHERE ""Id"" = ANY(@ids) FOR UPDATE",
-                new NpgsqlParameter("ids", ticketTypeIds))
-            .LoadAsync(cancellationToken);
-
         booking.Confirm(_timeProvider);
 
         foreach (var ticket in booking.Tickets)

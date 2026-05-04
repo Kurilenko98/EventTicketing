@@ -38,10 +38,9 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
             .OrderBy(id => id)
             .ToArray();
 
-        var ticketTypes = await _context.FromSqlRaw<TicketType>(@"SELECT ""Id"", ""Name"", ""Price"", ""Quantity"", ""Remaining"", ""EventId"", xmin 
-                          FROM public.""TicketTypes"" WHERE ""Id"" = ANY(@ids) FOR UPDATE",
-                new NpgsqlParameter("ids", ticketTypeIds))
-            .ToDictionaryAsync(tt => tt.Id, cancellationToken);
+        var ticketTypes = await _context.Set<TicketType>()
+    .Where(tt => ticketTypeIds.Contains(tt.Id))
+    .ToDictionaryAsync(tt => tt.Id, cancellationToken);
 
         foreach (var item in booking.Items)
         {

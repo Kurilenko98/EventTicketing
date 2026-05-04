@@ -1,49 +1,46 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Polly;
 using Polly.Retry;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
 public class ScopedRetryBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IConcurrentCommand, IRequest<TResponse>
+    where TRequest : IRequest<TResponse>
 {
-    private readonly IServiceScopeFactory _scopeFactory;
-    private readonly AsyncRetryPolicy _retryPolicy;
+    private readonly ResiliencePipeline _retryPipeline;
+    private readonly IChangeTrackerCleaner _cleaner;
+    private readonly ILogger<ScopedRetryBehavior<TRequest, TResponse>> _logger;
 
-    public ScopedRetryBehavior(IServiceScopeFactory scopeFactory)
+    public ScopedRetryBehavior(
+        IChangeTrackerCleaner cleaner,
+        ILogger<ScopedRetryBehavior<TRequest, TResponse>> logger)
     {
-        _scopeFactory = scopeFactory;
-        _retryPolicy = Policy
-            .Handle<DbUpdateConcurrencyException>()
-            .WaitAndRetryAsync(
-                3,
-                attempt => TimeSpan.FromMilliseconds(100 * Math.Pow(2, attempt)));
+        _cleaner = cleaner;
+        _logger = logger;
+
+        _retryPipeline = new ResiliencePipelineBuilder()
+            .AddRetry(new RetryStrategyOptions
+            {
+                ShouldHandle = new PredicateBuilder().Handle<DbUpdateConcurrencyException>(),
+                MaxRetryAttempts = 3,
+                Delay = TimeSpan.FromMilliseconds(100),
+                BackoffType = DelayBackoffType.Exponential,
+                OnRetry = args =>
+                {
+                    _logger.LogWarning("Concurrency conflict, retrying attempt {AttemptNumber}", args.AttemptNumber);
+                    _cleaner.Clear();
+                    return ValueTask.CompletedTask;
+                }
+            })
+            .Build();
     }
 
-    public async Task<TResponse> Handle(
-        TRequest request,
-        RequestHandlerDelegate<TResponse> next,
-        CancellationToken cancellationToken)
+    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        try
-        {
-            return await next();
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            return await _retryPolicy.ExecuteAsync(async ct =>
-            {
-                using var scope = _scopeFactory.CreateScope();
-
-                // КРИТИЧЕСКОЕ ИСПРАВЛЕНИЕ: Разрешаем Handler напрямую.
-                // Это позволяет избежать повторного входа в ScopedRetryBehavior и предотвращает рекурсию.
-                var handler = scope.ServiceProvider.GetRequiredService<IRequestHandler<TRequest, TResponse>>();
-
-                return await handler.Handle(request, ct);
-            }, cancellationToken);
-        }
+        return await _retryPipeline.ExecuteAsync(async ct => await next(), cancellationToken);
     }
 }

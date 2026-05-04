@@ -84,15 +84,16 @@ namespace EventTicketing.Infrastructure
                 return ConnectionMultiplexer.Connect(config);
             });
             services.AddScoped<ICacheService, RedisCacheService>();
+            services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
-            // Идемпотентность открывает транзакцию первой, если команда этого требует
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
-            // TransactionBehavior добавляет транзакцию только если ее еще нет (проверяет CurrentTransaction)
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
-            // Повторные попытки при конфликтах конкурентности — после всех транзакционных оберток
+            // Внешний слой: повтор при конфликтах конкурентности
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
 
+            // Идемпотентность с транзакцией (если ещё нет)
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
+            // Транзакция, если ещё не открыта
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
 
             return services;
         }

@@ -1,8 +1,9 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Infrastructure.Behaviors;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 
@@ -10,74 +11,53 @@ namespace EventTicketing.Infrastructure.UnitTests.Behaviors;
 
 public class ScopedRetryBehaviorTests
 {
-    private static Mock<IServiceScopeFactory> CreateMockScopeFactory(IRequestHandler<TestCommand, Unit> handler)
+    private readonly Mock<IChangeTrackerCleaner> _cleanerMock;
+    private readonly Mock<ILogger<ScopedRetryBehavior<TestCommand, Unit>>> _loggerMock;
+    private readonly ScopedRetryBehavior<TestCommand, Unit> _behavior;
+
+    public ScopedRetryBehaviorTests()
     {
-        var mockScopeFactory = new Mock<IServiceScopeFactory>();
-        var mockScope = new Mock<IServiceScope>();
-        var mockServiceProvider = new Mock<IServiceProvider>();
-
-        mockScopeFactory.Setup(f => f.CreateScope()).Returns(mockScope.Object);
-        mockScope.Setup(s => s.ServiceProvider).Returns(mockServiceProvider.Object);
-        mockServiceProvider
-            .Setup(sp => sp.GetService(typeof(IRequestHandler<TestCommand, Unit>)))
-            .Returns(handler);
-
-        return mockScopeFactory;
+        _cleanerMock = new Mock<IChangeTrackerCleaner>();
+        _loggerMock = new Mock<ILogger<ScopedRetryBehavior<TestCommand, Unit>>>();
+        _behavior = new ScopedRetryBehavior<TestCommand, Unit>(_cleanerMock.Object, _loggerMock.Object);
     }
 
     [Fact]
-    public async Task Handle_WhenConcurrencyException_CreatesNewScopeAndRetriesOnce()
+    public async Task Handle_WhenConcurrencyExceptionOccurs_RetriesAndClearsTracker()
     {
-        var handlerMock = new Mock<IRequestHandler<TestCommand, Unit>>();
-        handlerMock.Setup(h => h.Handle(It.IsAny<TestCommand>(), It.IsAny<CancellationToken>()))
-                   .ReturnsAsync(Unit.Value);
-
-        var mockScopeFactory = CreateMockScopeFactory(handlerMock.Object);
-        var behavior = new ScopedRetryBehavior<TestCommand, Unit>(mockScopeFactory.Object);
-
-        var command = new TestCommand();
         int callCount = 0;
+        var command = new TestCommand();
+
         RequestHandlerDelegate<Unit> next = () =>
         {
             callCount++;
             if (callCount == 1)
-                throw new DbUpdateConcurrencyException("concurrency");
+                throw new DbUpdateConcurrencyException("Concurrency conflict");
             return Task.FromResult(Unit.Value);
         };
 
-        await behavior.Handle(command, next, CancellationToken.None);
+        await _behavior.Handle(command, next, CancellationToken.None);
 
-        Assert.Equal(1, callCount);
-        // Проверка ссылочной идентичности: повторная попытка должна использовать тот же экземпляр
-        handlerMock.Verify(h => h.Handle(
-            It.Is<TestCommand>(c => ReferenceEquals(c, command)),
-            It.IsAny<CancellationToken>()),
+        Assert.Equal(2, callCount);
+        _cleanerMock.Verify(c => c.Clear(), Times.Once);
+        _loggerMock.Verify(
+            x => x.Log(LogLevel.Warning, It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, t) => v.ToString()!.Contains("Concurrency conflict")),
+                It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
-        mockScopeFactory.Verify(f => f.CreateScope(), Times.Once);
     }
 
     [Fact]
-    public async Task Handle_WhenMaxRetriesExceeded_ThrowsException()
+    public async Task Handle_WhenAllRetriesFail_ThrowsOriginalException()
     {
-        var handlerMock = new Mock<IRequestHandler<TestCommand, Unit>>();
-        handlerMock.Setup(h => h.Handle(It.IsAny<TestCommand>(), It.IsAny<CancellationToken>()))
-                   .ThrowsAsync(new DbUpdateConcurrencyException("concurrency"));
-
-        var mockScopeFactory = CreateMockScopeFactory(handlerMock.Object);
-        var behavior = new ScopedRetryBehavior<TestCommand, Unit>(mockScopeFactory.Object);
-
-        var command = new TestCommand();
-        RequestHandlerDelegate<Unit> next = () => throw new DbUpdateConcurrencyException("concurrency");
+        RequestHandlerDelegate<Unit> next = () => throw new DbUpdateConcurrencyException("Final conflict");
 
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() =>
-            behavior.Handle(command, next, CancellationToken.None));
+            _behavior.Handle(new TestCommand(), next, CancellationToken.None));
 
-        handlerMock.Verify(h => h.Handle(
-            It.Is<TestCommand>(c => ReferenceEquals(c, command)),
-            It.IsAny<CancellationToken>()),
-            Times.Exactly(4));
-        mockScopeFactory.Verify(f => f.CreateScope(), Times.Exactly(4));
+        _cleanerMock.Verify(c => c.Clear(), Times.Exactly(3));
     }
-}
 
-public record TestCommand : IRequest<Unit>, IConcurrentCommand { }
+    public record TestCommand : IRequest<Unit>, IConcurrentCommand { }
+}
