@@ -45,7 +45,6 @@ public class OutboxProcessorJob
 
             try
             {
-                // Проверяем Inbox
                 var alreadyProcessed = await messageContext.InboxMessages
                     .AsNoTracking()
                     .AnyAsync(m => m.Id == message.Id, cancellationToken);
@@ -59,7 +58,6 @@ public class OutboxProcessorJob
                     continue;
                 }
 
-                // Десериализация и публикация
                 object domainEvent;
                 try
                 {
@@ -68,13 +66,14 @@ public class OutboxProcessorJob
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to deserialize Outbox message {MessageId}", message.Id);
-                    message.MarkAsFailed($"Deserialization error: {ex.Message}");
+                    message.MarkAsFailed($"Deserialization error: {ex}");
+                    if (message.RetryCount >= 3)
+                        _logger.LogCritical("Outbox message {MessageId} moved to dead letter after retries", message.Id);
                     messageContext.Entry(message).State = EntityState.Modified;
                     await messageContext.SaveChangesAsync(cancellationToken);
                     continue;
                 }
 
-                // Атомарно: публикация + запись в Inbox
                 await using var tx = await messageContext.Database.BeginTransactionAsync(cancellationToken);
                 await mediator.Publish(domainEvent, cancellationToken);
                 messageContext.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
@@ -86,7 +85,9 @@ public class OutboxProcessorJob
             }
             catch (Exception ex)
             {
-                message.MarkAsFailed(ex.Message);
+                message.MarkAsFailed(ex.ToString());
+                if (message.RetryCount >= 3)
+                    _logger.LogCritical("Outbox message {MessageId} moved to dead letter after {Retries} retries", message.Id, message.RetryCount);
                 _logger.LogError(ex, "Failed to process outbox message {MessageId}", message.Id);
             }
 

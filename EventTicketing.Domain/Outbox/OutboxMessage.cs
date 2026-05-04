@@ -8,6 +8,7 @@ public class OutboxMessage
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
     public string? Error { get; private set; }
+    public string? LastErrorMessage { get; private set; }
     public int RetryCount { get; private set; }
 
     public OutboxMessage(string type, string data, TimeProvider timeProvider)
@@ -25,11 +26,13 @@ public class OutboxMessage
     {
         ProcessedAt = timeProvider.GetUtcNow();
         Error = null;
+        LastErrorMessage = null;
     }
 
     public void MarkAsFailed(string error)
     {
         Error = error;
+        LastErrorMessage = error;
         RetryCount++;
     }
 }

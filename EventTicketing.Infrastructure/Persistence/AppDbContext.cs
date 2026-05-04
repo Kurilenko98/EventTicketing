@@ -6,183 +6,186 @@ using EventTicketing.Domain.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Text.Json;
 
-namespace EventTicketing.Infrastructure.Persistence
+namespace EventTicketing.Infrastructure.Persistence;
+
+public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
 {
-    public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
+    private readonly TimeProvider _timeProvider;
+
+    public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider) : base(options)
     {
-        private readonly TimeProvider _timeProvider;
+        _timeProvider = timeProvider;
+    }
 
-        public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider) : base(options)
+    public DbSet<Event> Events { get; set; }
+    public DbSet<TicketType> TicketTypes { get; set; }
+    public DbSet<Booking> Bookings { get; set; }
+    public DbSet<BookingItem> BookingItems { get; set; }
+    public DbSet<Ticket> Tickets { get; set; }
+    public DbSet<OutboxMessage> OutboxMessages { get; set; }
+    public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+
+    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
+    void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
+    void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
+    void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
+    IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
+        base.Set<T>().FromSqlRaw(sql, parameters);
+
+    // ===== Переопределённые SaveChanges с Outbox =====
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ConvertDomainEventsToOutboxMessages();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        ConvertDomainEventsToOutboxMessages();
+        return await base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void ConvertDomainEventsToOutboxMessages()
+    {
+        var domainEntities = ChangeTracker
+            .Entries<BaseEntity>()
+            .Where(e => e.Entity.DomainEvents.Count > 0)
+            .ToList();
+
+        foreach (var entry in domainEntities)
         {
-            _timeProvider = timeProvider;
-        }
+            var events = entry.Entity.DomainEvents.ToList();
+            entry.Entity.ClearDomainEvents();
 
-        public DbSet<Event> Events { get; set; }
-        public DbSet<TicketType> TicketTypes { get; set; }
-        public DbSet<Booking> Bookings { get; set; }
-        public DbSet<BookingItem> BookingItems { get; set; }
-        public DbSet<Ticket> Tickets { get; set; }
-        public DbSet<OutboxMessage> OutboxMessages { get; set; }
-        public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
-        public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
-        IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
-
-        void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
-
-        void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
-
-        void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
-
-        IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
-            base.Set<T>().FromSqlRaw(sql, parameters);
-
-        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            var domainEntities = ChangeTracker
-                .Entries<BaseEntity>()
-                .Where(e => e.Entity.DomainEvents.Count > 0)
-                .ToList();
-
-            var outboxMessages = new List<OutboxMessage>();
-
-            foreach (var entry in domainEntities)
+            foreach (var domainEvent in events)
             {
-                var events = entry.Entity.DomainEvents.ToList();
-                entry.Entity.ClearDomainEvents();
-
-                foreach (var domainEvent in events)
-                {
-                    var eventType = domainEvent.GetType();
-                    var outboxMessage = new OutboxMessage(
-                        EventTypeRegistry.GetKey(eventType),
-                        JsonSerializer.Serialize(domainEvent, eventType),
-                        _timeProvider
-                    );
-                    outboxMessages.Add(outboxMessage);
-                }
+                var eventType = domainEvent.GetType();
+                var outboxMessage = new OutboxMessage(
+                    EventTypeRegistry.GetKey(eventType),
+                    JsonSerializer.Serialize(domainEvent, eventType),
+                    _timeProvider
+                );
+                OutboxMessages.Add(outboxMessage);
             }
-
-            if (outboxMessages.Count > 0)
-            {
-                await OutboxMessages.AddRangeAsync(outboxMessages, cancellationToken);
-            }
-
-            return await base.SaveChangesAsync(cancellationToken);
         }
+    }
 
-        protected override void OnModelCreating(ModelBuilder builder)
+    // ===== Конфигурация модели =====
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.HasDefaultSchema("public");
+        base.OnModelCreating(builder);
+
+        builder.Entity<Event>(entity =>
         {
-            builder.HasDefaultSchema("public");
-            base.OnModelCreating(builder);
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Description).HasMaxLength(2000);
+            entity.Property(e => e.Location).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.OrganizerId).IsRequired();
+            entity.HasIndex(e => e.StartDate).HasDatabaseName("IX_Events_StartDate");
+            entity.HasIndex(e => e.OrganizerId).HasDatabaseName("IX_Events_OrganizerId");
+            entity.HasMany(e => e.TicketTypes)
+                  .WithOne(tt => tt.Event)
+                  .HasForeignKey(tt => tt.EventId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
 
-            builder.Entity<Event>(entity =>
-            {
-                entity.HasKey(e => e.Id);
-                entity.Property(e => e.Title).IsRequired().HasMaxLength(200);
-                entity.Property(e => e.Description).HasMaxLength(2000);
-                entity.Property(e => e.Location).IsRequired().HasMaxLength(200);
-                entity.Property(e => e.OrganizerId).IsRequired();
-                entity.HasIndex(e => e.StartDate).HasDatabaseName("IX_Events_StartDate");
-                entity.HasIndex(e => e.OrganizerId).HasDatabaseName("IX_Events_OrganizerId");
-                entity.HasMany(e => e.TicketTypes)
-                      .WithOne(tt => tt.Event)
-                      .HasForeignKey(tt => tt.EventId)
-                      .OnDelete(DeleteBehavior.Cascade);
-            });
+        builder.Entity<TicketType>(entity =>
+        {
+            entity.HasKey(tt => tt.Id);
+            entity.Property(tt => tt.Name).IsRequired().HasMaxLength(100);
+            entity.Property(tt => tt.Price).HasColumnType("decimal(18,2)");
+            entity.Property(tt => tt.Quantity).IsRequired();
+            entity.Property(tt => tt.Remaining).IsRequired();
 
-            builder.Entity<TicketType>(entity =>
-            {
-                entity.HasKey(tt => tt.Id);
-                entity.Property(tt => tt.Name).IsRequired().HasMaxLength(100);
-                entity.Property(tt => tt.Price).HasColumnType("decimal(18,2)");
-                entity.Property(tt => tt.Quantity).IsRequired();
-                entity.Property(tt => tt.Remaining).IsRequired();
+            entity.Property<uint>("xmin")
+                  .HasColumnName("xmin")
+                  .HasColumnType("xid")
+                  .IsConcurrencyToken()
+                  .ValueGeneratedOnAddOrUpdate();
 
-                entity.Property<uint>("xmin")
-    .HasColumnName("xmin")
-    .HasColumnType("xid")
-    .IsConcurrencyToken()
-    .ValueGeneratedOnAddOrUpdate();
+            entity.HasMany(tt => tt.BookingItems)
+                  .WithOne(bi => bi.TicketType)
+                  .HasForeignKey(bi => bi.TicketTypeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
 
+        builder.Entity<Booking>(entity =>
+        {
+            entity.HasKey(b => b.Id);
+            entity.Property(b => b.UserId).IsRequired();
+            entity.Property(b => b.Status).HasConversion<string>();
+            entity.Property(b => b.CreatedAt).IsRequired();
+            entity.Property(b => b.ExpiresAt).IsRequired();
 
-                entity.HasMany(tt => tt.BookingItems)
-                      .WithOne(bi => bi.TicketType)
-                      .HasForeignKey(bi => bi.TicketTypeId)
-                      .OnDelete(DeleteBehavior.Restrict);
-            });
+            entity.Property<uint>("xmin")
+                  .HasColumnName("xmin")
+                  .HasColumnType("xid")
+                  .IsConcurrencyToken()
+                  .ValueGeneratedOnAddOrUpdate();
 
-            builder.Entity<Booking>(entity =>
-            {
-                entity.HasKey(b => b.Id);
-                entity.Property(b => b.UserId).IsRequired();
-                entity.Property(b => b.Status).HasConversion<string>();
-                entity.Property(b => b.CreatedAt).IsRequired();
-                entity.Property(b => b.ExpiresAt).IsRequired();
+            entity.HasMany(b => b.Items)
+                  .WithOne(bi => bi.Booking)
+                  .HasForeignKey(bi => bi.BookingId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(b => b.Tickets)
+                  .WithOne(t => t.Booking)
+                  .HasForeignKey(t => t.BookingId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
+            entity.HasIndex(b => b.Status).HasDatabaseName("IX_Bookings_Status");
+            entity.HasIndex(b => b.ExpiresAt).HasDatabaseName("IX_Bookings_ExpiresAt");
+        });
 
-                entity.Property<uint>("xmin")       // <-- shadow property
-    .HasColumnName("xmin")
-    .HasColumnType("xid")
-    .IsConcurrencyToken()
-    .ValueGeneratedOnAddOrUpdate();
+        builder.Entity<BookingItem>(entity =>
+        {
+            entity.HasKey(bi => bi.Id);
+            entity.Property(bi => bi.Quantity).IsRequired();
+        });
 
-                entity.HasMany(b => b.Items)
-                      .WithOne(bi => bi.Booking)
-                      .HasForeignKey(bi => bi.BookingId)
-                      .OnDelete(DeleteBehavior.Cascade);
-                entity.HasMany(b => b.Tickets)
-                      .WithOne(t => t.Booking)
-                      .HasForeignKey(t => t.BookingId)
-                      .OnDelete(DeleteBehavior.Cascade);
-                entity.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
-                entity.HasIndex(b => b.Status).HasDatabaseName("IX_Bookings_Status");
-                entity.HasIndex(b => b.ExpiresAt).HasDatabaseName("IX_Bookings_ExpiresAt");
-            });
+        builder.Entity<Ticket>(entity =>
+        {
+            entity.HasKey(t => t.Id);
+            entity.Property(t => t.TicketNumber).IsRequired().HasMaxLength(100);
+            entity.Property(t => t.Status).HasConversion<string>();
+            entity.HasOne(t => t.TicketType)
+                  .WithMany()
+                  .HasForeignKey(t => t.TicketTypeId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
 
-            builder.Entity<BookingItem>(entity =>
-            {
-                entity.HasKey(bi => bi.Id);
-                entity.Property(bi => bi.Quantity).IsRequired();
-            });
+        builder.Entity<OutboxMessage>(entity =>
+        {
+            entity.HasKey(m => m.Id);
+            entity.Property(m => m.Type).IsRequired().HasMaxLength(500);
+            entity.Property(m => m.Data).IsRequired().HasColumnType("jsonb");
+            entity.Property(m => m.CreatedAt).IsRequired();
+            entity.Property(m => m.ProcessedAt);
+            entity.Property(m => m.Error).HasMaxLength(1000);
+            entity.Property(m => m.LastErrorMessage).HasMaxLength(2000);
+            entity.Property(m => m.RetryCount).IsRequired();
+        });
 
-            builder.Entity<Ticket>(entity =>
-            {
-                entity.HasKey(t => t.Id);
-                entity.Property(t => t.TicketNumber).IsRequired().HasMaxLength(100);
-                entity.Property(t => t.Status).HasConversion<string>();
-                entity.HasOne(t => t.TicketType)
-                      .WithMany()
-                      .HasForeignKey(t => t.TicketTypeId)
-                      .OnDelete(DeleteBehavior.Restrict);
-            });
+        builder.Entity<IdempotentRequest>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.Key).IsUnique().HasDatabaseName("IX_IdempotentRequests_Key");
+            e.Property(x => x.Key).IsRequired().HasMaxLength(100);
+            e.Property(x => x.ResponseJson).IsRequired().HasColumnType("jsonb");
+            e.HasIndex(x => x.OccurredAt).HasDatabaseName("IX_IdempotentRequests_OccurredAt");
+        });
 
-            builder.Entity<OutboxMessage>(entity =>
-            {
-                entity.HasKey(m => m.Id);
-                entity.Property(m => m.Type).IsRequired().HasMaxLength(500);
-                entity.Property(m => m.Data).IsRequired().HasColumnType("jsonb");
-                entity.Property(m => m.CreatedAt).IsRequired();
-                entity.Property(m => m.ProcessedAt);
-                entity.Property(m => m.Error).HasMaxLength(1000);
-                entity.Property(m => m.RetryCount).IsRequired();
-            });
-
-            builder.Entity<IdempotentRequest>(e =>
-            {
-                e.HasKey(x => x.Id);
-                e.HasIndex(x => x.Key).IsUnique().HasDatabaseName("IX_IdempotentRequests_Key");
-                e.Property(x => x.Key).IsRequired().HasMaxLength(100);
-                e.Property(x => x.ResponseJson).IsRequired().HasColumnType("jsonb");
-                e.HasIndex(x => x.OccurredAt).HasDatabaseName("IX_IdempotentRequests_OccurredAt");
-            });
-            builder.Entity<InboxMessage>(e =>
-            {
-                e.HasKey(m => m.Id);
-                e.Property(m => m.MessageType).IsRequired().HasMaxLength(500);
-                e.Property(m => m.ProcessedAt).IsRequired();
-            });
-        }
+        builder.Entity<InboxMessage>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.MessageType).IsRequired().HasMaxLength(500);
+            e.Property(m => m.ProcessedAt).IsRequired();
+        });
     }
 }
