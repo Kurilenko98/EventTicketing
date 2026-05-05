@@ -7,12 +7,15 @@ using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Presentation.ExceptionHandling;
 using EventTicketing.Presentation.Filters;
 using Hangfire;
-using Hangfire.PostgreSql;
+using Hangfire.PostgreSql;  // для AddNpgsql
+using HealthChecks.Redis;   // для AddRedis
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using HealthChecks.UI.Client;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +26,7 @@ builder.Host.UseSerilog((context, config) =>
           .Enrich.FromLogContext()
           .WriteTo.Console();
 });
+
 
 builder.Services.AddControllers(opt =>
 {
@@ -85,7 +89,16 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddApplication();
 
-
+builder.Services.AddHealthChecks()
+    .AddNpgSql(
+        builder.Configuration.GetConnectionString("DefaultConnection")!,
+        "SELECT 1;", // Тестовый запрос (необязательно, но полезно)
+        name: "postgresql",
+        tags: new[] { "db", "sql" })
+    .AddRedis(
+        builder.Configuration.GetConnectionString("Redis")!,
+        name: "redis",
+        tags: new[] { "cache" });
 var app = builder.Build();
 
 //Настройка конвейера HTTP
@@ -94,7 +107,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-app.UseSerilogRequestLogging();
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        diagnosticContext.Set("TraceId", httpContext.TraceIdentifier);
+        diagnosticContext.Set("UserId", httpContext.User?.FindFirst("sub")?.Value ?? "anonymous");
+    };
+});
 
 app.UseCors("AllowAll");
 app.UseExceptionHandler();
@@ -117,6 +137,12 @@ if (!app.Environment.IsEnvironment("Testing"))
         job => job.ProcessAsync(CancellationToken.None),
         Cron.Minutely);
 }
+
+app.MapHealthChecks("/health", new HealthCheckOptions
+{
+    Predicate = _ => true,
+    ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+});
 
 app.MapControllers();
 

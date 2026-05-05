@@ -11,10 +11,12 @@ namespace EventTicketing.Application.Features.Auth.Commands;
 public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
 {
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly TimeProvider _timeProvider;
 
-    public RegisterCommandHandler(UserManager<ApplicationUser> userManager)
+    public RegisterCommandHandler(UserManager<ApplicationUser> userManager, TimeProvider timeProvider)
     {
         _userManager = userManager;
+        _timeProvider = timeProvider;
     }
 
     public async Task<Unit> Handle(RegisterCommand request, CancellationToken cancellationToken)
@@ -23,7 +25,8 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
         {
             UserName = request.Email,
             Email = request.Email,
-            FullName = request.FullName
+            FullName = request.FullName,
+            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
         };
 
         var result = await _userManager.CreateAsync(user, request.Password);

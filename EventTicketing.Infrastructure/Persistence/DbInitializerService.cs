@@ -15,19 +15,23 @@ public class DbInitializerService : IDbInitializer
     private readonly AppDbContext _dbContext;
     private readonly RoleManager<IdentityRole<Guid>> _roleManager;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<DbInitializerService> _logger;
 
     public DbInitializerService(
         AppDbContext dbContext,
         RoleManager<IdentityRole<Guid>> roleManager,
         UserManager<ApplicationUser> userManager,
+        TimeProvider timeProvider,
         ILogger<DbInitializerService> logger)
     {
         _dbContext = dbContext;
         _roleManager = roleManager;
         _userManager = userManager;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
+
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
@@ -99,8 +103,9 @@ public class DbInitializerService : IDbInitializer
                 UserName = adminEmail,
                 Email = adminEmail,
                 FullName = "Administrator",
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = _timeProvider.GetUtcNow().UtcDateTime  // <-- замена
             };
+
             var result = await _userManager.CreateAsync(adminUser, "Admin123!");
             if (result.Succeeded)
             {

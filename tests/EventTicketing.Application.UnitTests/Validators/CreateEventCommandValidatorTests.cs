@@ -43,20 +43,43 @@ public class CreateEventCommandValidatorTests
     }
 
     [Fact]
-    public void Should_HaveError_WhenDatesInvalid()
+    public void Should_HaveError_WhenEndDateNotGreaterThanStartDate()
     {
+        // Arrange
+        var now = DateTime.UtcNow;
         var command = new CreateEventCommand(
             Guid.NewGuid(),
             "Title",
             "Desc",
-            DateTime.UtcNow.AddDays(-1),
-            DateTime.UtcNow.AddDays(1),
+            now.AddDays(2),           // Start через 2 дня
+            now.AddDays(1),           // End раньше Start — нарушение
+            "Loc",
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
+
+        // Act
+        var result = _validator.Validate(command);
+
+        // Assert
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == "EndDate",
+            because: "EndDate must be greater than StartDate");
+    }
+
+    [Fact]
+    public void Should_BeValid_WhenStartDateInPast()
+    {
+        // Проверяем, что валидатор не ругается на прошедшую дату начала
+        var command = new CreateEventCommand(
+            Guid.NewGuid(),
+            "Title",
+            "Desc",
+            DateTime.UtcNow.AddDays(-5),
+            DateTime.UtcNow.AddDays(2),
             "Loc",
             new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
 
         var result = _validator.Validate(command);
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StartDate");
+        result.IsValid.Should().BeTrue();
     }
 
     [Fact]

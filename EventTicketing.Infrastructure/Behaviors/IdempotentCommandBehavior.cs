@@ -17,17 +17,20 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
 {
     private readonly IApplicationDbContext _dbContext;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdempotentCommandBehavior<TRequest, TResponse>> _logger;
     private readonly JsonSerializerOptions _jsonOptions;
 
     public IdempotentCommandBehavior(
         IApplicationDbContext dbContext,
         IHttpContextAccessor httpContextAccessor,
+        TimeProvider timeProvider,
         ILogger<IdempotentCommandBehavior<TRequest, TResponse>> logger,
         IOptions<JsonOptions> jsonOptions)
     {
         _dbContext = dbContext;
         _httpContextAccessor = httpContextAccessor;
+        _timeProvider = timeProvider;
         _logger = logger;
         _jsonOptions = jsonOptions.Value.JsonSerializerOptions;
     }
@@ -40,7 +43,6 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
             _logger.LogDebug("No HttpContext available, skipping idempotency check.");
             return await next();
         }
-
 
         var key = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
         if (string.IsNullOrEmpty(key))
@@ -64,7 +66,8 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
 
             TResponse response = await next();
 
-            _dbContext.Add(new IdempotentRequest(key, JsonSerializer.Serialize(response, _jsonOptions), DateTime.UtcNow));
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
+            _dbContext.Add(new IdempotentRequest(key, JsonSerializer.Serialize(response, _jsonOptions), now));
             await _dbContext.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 

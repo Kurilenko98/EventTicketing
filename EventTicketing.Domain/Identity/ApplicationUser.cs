@@ -10,8 +10,7 @@ namespace EventTicketing.Domain.Identity
     public class ApplicationUser : IdentityUser<Guid>
     {
         public string FullName { get; set; } = string.Empty;
-        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-        // можно добавить дополнительные поля, если нужно
+        public DateTime CreatedAt { get; set; }
     }
 }
 
