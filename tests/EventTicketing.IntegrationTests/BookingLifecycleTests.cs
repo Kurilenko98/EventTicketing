@@ -110,4 +110,39 @@ public class BookingLifecycleTests : IntegrationTestBase
             tickets.Should().OnlyContain(t => t.Status == TicketStatus.Refunded);
         });
     }
+    [Fact]
+    public async Task ConfirmExpiredBooking_ShouldFailWithBusinessRuleViolation()
+    {
+        // Arrange
+        var organizerId = Guid.NewGuid();
+        var (eventId, ticketTypeId) = await CreateEventAndTicketType(5);
+
+        var userId = Guid.NewGuid();
+        var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
+        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
+        {
+            Content = JsonContent.Create(createRequest)
+        };
+        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
+        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        var createResponse = await Client.SendAsync(createHttpRequest);
+        createResponse.EnsureSuccessStatusCode();
+        var createResult = await createResponse.Content.ReadFromJsonAsync<CreateBookingResult>();
+
+        // Сдвигаем время вперёд за время жизни брони (10 минут)
+        TimeProvider.SetUtcNow(TimeProvider.GetUtcNow().AddMinutes(15));
+
+        // Act – пытаемся подтвердить
+        using var confirmRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult!.BookingId}/confirm");
+        confirmRequest.Headers.Add("X-User-Id", userId.ToString());
+        confirmRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
+        var confirmResponse = await Client.SendAsync(confirmRequest);
+
+        // Assert
+        confirmResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var errorBody = await confirmResponse.Content.ReadAsStringAsync();
+        errorBody.Should().Contain("has expired", because: "the error message should indicate expiry");
+    }
 }
