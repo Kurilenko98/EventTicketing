@@ -8,8 +8,8 @@ namespace EventTicketing.Domain.Exceptions;
 
 public class EntityNotFoundException : DomainException
 {
-    public string EntityName { get; }
-    public object? EntityId { get; }
+    public string EntityName { get; } = null!;
+    public object? EntityId { get; } = null!;
 
     public EntityNotFoundException(string entityName, object? entityId)
         : base($"{entityName} with ID '{entityId}' was not found.")

@@ -18,7 +18,6 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
     [Fact]
     public async Task ShouldCreateBookingAndDecreaseRemaining()
     {
-        // Arrange
         var organizerId = Guid.NewGuid();
         Guid eventId;
         Guid ticketTypeId;
@@ -40,7 +39,6 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketTypeId, 3);
 
-        // Act
         CreateBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
         {
@@ -48,12 +46,12 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             result = await mediator.Send(command, CancellationToken.None);
         }
 
-        // Assert
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var updatedTicketType = await db.TicketTypes.FindAsync(ticketTypeId);
-            updatedTicketType.Remaining.Should().Be(7);
+            updatedTicketType.Should().NotBeNull();
+            updatedTicketType!.Remaining.Should().Be(7);
 
             var booking = await db.Bookings
                 .Include(b => b.Items)

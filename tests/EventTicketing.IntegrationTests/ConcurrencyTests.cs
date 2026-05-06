@@ -34,9 +34,10 @@ public class ConcurrencyTests : IntegrationTestBase
 
         var ticket1 = await context1.TicketTypes.FindAsync(ticketTypeId);
         var ticket2 = await context2.TicketTypes.FindAsync(ticketTypeId);
-
-        ticket1.TryReserve(1);
-        ticket2.TryReserve(2);
+        ticket1.Should().NotBeNull();
+        ticket2.Should().NotBeNull();
+        ticket1!.TryReserve(1);
+        ticket2!.TryReserve(2);
 
         await context1.SaveChangesAsync();
 

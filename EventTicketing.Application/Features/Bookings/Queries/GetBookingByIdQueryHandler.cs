@@ -31,7 +31,7 @@ public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, B
             booking.Status.ToString(),
             booking.CreatedAt,
             booking.ExpiresAt,
-            booking.Items.Select(i => new BookingItemDto(i.TicketType.Id, i.TicketType.Name, i.Quantity, i.TicketType.Price)).ToList(),
+            booking.Items.Select(i => new BookingItemDto(i.TicketType?.Id ?? Guid.Empty, i.TicketType?.Name ?? "Unknown", i.Quantity, i.TicketType?.Price ?? 0)).ToList(),
             booking.Tickets.Select(t => new TicketDto(t.TicketNumber, t.Status.ToString())).ToList()
         );
     }

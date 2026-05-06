@@ -21,6 +21,9 @@ namespace EventTicketing.Infrastructure.Auth
         public string GenerateToken(ApplicationUser user, IList<string> roles)
         {
 
+            if (string.IsNullOrWhiteSpace(user.Email))
+                throw new InvalidOperationException("User email is required for JWT generation.");
+
             var claims = new List<Claim>
             {
                 new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),

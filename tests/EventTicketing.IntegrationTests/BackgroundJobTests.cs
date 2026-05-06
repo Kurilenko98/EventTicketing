@@ -31,9 +31,7 @@ public class BackgroundJobTests : IntegrationTestBase
     {
         var ticketTypeId = await CreateEventAndTicketType(10);
         var userId = Guid.NewGuid();
-        var now = TimeProvider.GetUtcNow().UtcDateTime;
 
-        // Arrange: создать бронь, зарезервировать билеты
         var bookingId = await ExecuteDbContextAsync(async db =>
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
@@ -46,10 +44,9 @@ public class BackgroundJobTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return booking.Id;
         });
-        // Сдвигаем время для истечения
+
         TimeProvider.SetUtcNow(TimeProvider.GetUtcNow().AddMinutes(15));
 
-        // Эмулируем конкурентное изменение
         await ExecuteDbContextAsync(async db =>
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
@@ -57,16 +54,14 @@ public class BackgroundJobTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        // Act: отправляем команду истечения
         using var scope = Services.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
         await mediator.Send(new ExpireBookingCommand(bookingId));
 
-        // Assert
         await ExecuteDbContextAsync(async db =>
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
-            tt!.Remaining.Should().Be(9); // было 10, зарезерв. 2+1, вернули 2 → 9
+            tt!.Remaining.Should().Be(9);
             var booking = await db.Bookings.FindAsync(bookingId);
             booking!.Status.Should().Be(BookingStatus.Expired);
         });

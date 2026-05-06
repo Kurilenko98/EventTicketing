@@ -5,11 +5,11 @@ namespace EventTicketing.Domain.Entities
     public class Ticket
     {
         public Guid Id { get; private set; }
-        public string TicketNumber { get; private set; }
+        public string TicketNumber { get; private set; } = null!;
         public Guid BookingId { get; private set; }
-        public Booking Booking { get; private set; }
+        public Booking Booking { get; private set; } = null!;
         public Guid TicketTypeId { get; private set; }
-        public TicketType TicketType { get; private set; }
+        public TicketType TicketType { get; private set; } = null!;
         public TicketStatus Status { get; private set; }
 
         public Ticket(string ticketNumber, Guid bookingId, Guid ticketTypeId)

@@ -3,12 +3,12 @@
 public class OutboxMessage
 {
     public Guid Id { get; private set; }
-    public string Type { get; private set; }
-    public string Data { get; private set; }
+    public string Type { get; private set; } = null!;
+    public string Data { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
-    public string? Error { get; private set; }
-    public string? LastErrorMessage { get; private set; }
+    public string? Error { get; private set; } = null!;
+    public string? LastErrorMessage { get; private set; } = null!;
     public int RetryCount { get; private set; }
 
     public OutboxMessage(string type, string data, TimeProvider timeProvider)

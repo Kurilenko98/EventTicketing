@@ -35,7 +35,9 @@ builder.Services.AddControllers(opt =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHangfire(config =>
-    config.UsePostgreSqlStorage(builder.Configuration.GetConnectionString("DefaultConnection")));
+    config.UsePostgreSqlStorage(options =>
+    options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("DefaultConnection"))));
+;
 builder.Services.AddHangfireServer();
 
 

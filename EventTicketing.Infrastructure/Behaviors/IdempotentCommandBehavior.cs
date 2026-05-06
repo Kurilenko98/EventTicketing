@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Data;
 using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Behaviors;
@@ -48,30 +47,58 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
         if (string.IsNullOrEmpty(key))
             throw new InvalidOperationException("Idempotency-Key header is required.");
 
-        var strategy = _dbContext.Database.CreateExecutionStrategy();
+        // 1. Пытаемся атомарно занять ключ, вставляя маркер "null"
+        var reservationTimestamp = _timeProvider.GetUtcNow().UtcDateTime;
+        var affected = await _dbContext.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public."IdempotentRequests" ("Id", "Key", "ResponseJson", "OccurredAt")
+            VALUES ({Guid.NewGuid()}, {key}, 'null'::jsonb, {reservationTimestamp})
+            ON CONFLICT ("Key") DO NOTHING
+        """, ct);
 
-        return await strategy.ExecuteAsync(async () =>
+        if (affected == 0)
         {
-            await using var tx = await _dbContext.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            // Другой поток уже занял ключ → ждём готового ответа
+            var existing = await WaitForCompletionOrGetResultAsync(key, reservationTimestamp, ct);
+            return DeserializeResponse(existing.ResponseJson);
+        }
 
+        // 2. Мы владеем ключом – выполняем бизнес-логику (транзакция уже открыта снаружи)
+        var response = await next();
+
+        // 3. Обновляем запись финальным ответом
+        var json = JsonSerializer.Serialize(response, _jsonOptions);
+        await _dbContext.ExecuteSqlInterpolatedAsync($"""
+            UPDATE public."IdempotentRequests" SET "ResponseJson" = {json}::jsonb WHERE "Key" = {key}
+        """, ct);
+
+        return response;
+    }
+
+    private async Task<IdempotentRequest> WaitForCompletionOrGetResultAsync(string key, DateTime reservationTimestamp, CancellationToken ct)
+    {
+        var deadline = _timeProvider.GetUtcNow().UtcDateTime + TimeSpan.FromSeconds(2);
+        while (_timeProvider.GetUtcNow().UtcDateTime < deadline)
+        {
             var existing = await _dbContext.Set<IdempotentRequest>()
-                .FirstOrDefaultAsync(r => r.Key == key, ct);
+                .AsNoTracking()
+                .FirstAsync(e => e.Key == key, ct);
 
-            if (existing != null)
-            {
-                _logger.LogInformation("Idempotent key {Key} hit, returning cached response.", key);
-                await tx.CommitAsync(ct);
-                return JsonSerializer.Deserialize<TResponse>(existing.ResponseJson, _jsonOptions)!;
-            }
+            // Пока ResponseJson равен "null" – запрос ещё обрабатывается
+            if (existing.ResponseJson != "null")
+                return existing;
 
-            TResponse response = await next();
+            await Task.Delay(100, ct);
+        }
 
-            var now = _timeProvider.GetUtcNow().UtcDateTime;
-            _dbContext.Add(new IdempotentRequest(key, JsonSerializer.Serialize(response, _jsonOptions), now));
-            await _dbContext.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
+        throw new InvalidOperationException($"Request with key '{key}' is taking too long. Please retry later.");
+    }
 
-            return response;
-        });
+    private TResponse DeserializeResponse(string json)
+    {
+        if (json == "null")
+            throw new InvalidOperationException("Completed idempotent request has no response.");
+
+        var result = JsonSerializer.Deserialize<TResponse>(json, _jsonOptions);
+        return result ?? throw new InvalidOperationException("Failed to deserialize idempotent response.");
     }
 }

@@ -7,11 +7,11 @@ namespace EventTicketing.Domain.Entities;
 public class Event : BaseEntity
 {
     public Guid Id { get; private set; }
-    public string Title { get; private set; }
-    public string Description { get; private set; }
+    public string Title { get; private set; } = null!;
+    public string Description { get; private set; } = null!;
     public DateTimeOffset StartDate { get; private set; }
     public DateTimeOffset EndDate { get; private set; }
-    public string Location { get; private set; }
+    public string Location { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid OrganizerId { get; private set; }
 

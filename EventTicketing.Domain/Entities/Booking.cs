@@ -91,7 +91,7 @@ namespace EventTicketing.Domain.Entities
     {
         public Guid Id { get; private set; }
         public Guid BookingId { get; private set; }
-        public Booking Booking { get; private set; }
+        public Booking Booking { get; private set; } = null!;
         public Guid TicketTypeId { get; private set; }
         public TicketType? TicketType { get; private set; }
         public int Quantity { get; private set; }

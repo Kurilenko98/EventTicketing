@@ -3,6 +3,7 @@ using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -39,14 +40,8 @@ public class BookingLifecycleTests : IntegrationTestBase
         var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
 
         // 1. Создание брони
-        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
-        {
-            Content = JsonContent.Create(createRequest)
-        };
-        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
-        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-
-        var createResponse = await Client.SendAsync(createHttpRequest);
+        var createResponse = await Client.PostWithIdempotencyAsync("/api/bookings",
+            JsonContent.Create(createRequest), userId: userId.ToString());
         createResponse.EnsureSuccessStatusCode();
         var createResult = await createResponse.Content.ReadFromJsonAsync<CreateBookingResult>();
 
@@ -58,11 +53,10 @@ public class BookingLifecycleTests : IntegrationTestBase
         });
 
         // 3. Подтверждение брони
-        using var confirmRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult!.BookingId}/confirm");
-        confirmRequest.Headers.Add("X-User-Id", userId.ToString());
-        confirmRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-
-        var confirmResponse = await Client.SendAsync(confirmRequest);
+        var confirmResponse = await Client.PostWithIdempotencyAsync(
+            $"/api/bookings/{createResult!.BookingId}/confirm",
+            null!,
+            userId: userId.ToString());
         if (!confirmResponse.IsSuccessStatusCode)
         {
             var errorBody = await confirmResponse.Content.ReadAsStringAsync();
@@ -81,11 +75,10 @@ public class BookingLifecycleTests : IntegrationTestBase
         });
 
         // 5. Отмена брони
-        using var cancelRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult.BookingId}/cancel");
-        cancelRequest.Headers.Add("X-User-Id", userId.ToString());
-        cancelRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-
-        var cancelResponse = await Client.SendAsync(cancelRequest);
+        var cancelResponse = await Client.PostWithIdempotencyAsync(
+            $"/api/bookings/{createResult.BookingId}/cancel",
+            null!,
+            userId: userId.ToString());
         cancelResponse.EnsureSuccessStatusCode();
 
         // Даём Outbox обработать событие
@@ -110,23 +103,18 @@ public class BookingLifecycleTests : IntegrationTestBase
             tickets.Should().OnlyContain(t => t.Status == TicketStatus.Refunded);
         });
     }
+
     [Fact]
     public async Task ConfirmExpiredBooking_ShouldFailWithBusinessRuleViolation()
     {
-        // Arrange
         var organizerId = Guid.NewGuid();
         var (eventId, ticketTypeId) = await CreateEventAndTicketType(5);
 
         var userId = Guid.NewGuid();
         var createRequest = new CreateBookingRequest(eventId, ticketTypeId, 2);
-        using var createHttpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/bookings")
-        {
-            Content = JsonContent.Create(createRequest)
-        };
-        createHttpRequest.Headers.Add("X-User-Id", userId.ToString());
-        createHttpRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
 
-        var createResponse = await Client.SendAsync(createHttpRequest);
+        var createResponse = await Client.PostWithIdempotencyAsync("/api/bookings",
+            JsonContent.Create(createRequest), userId: userId.ToString());
         createResponse.EnsureSuccessStatusCode();
         var createResult = await createResponse.Content.ReadFromJsonAsync<CreateBookingResult>();
 
@@ -134,11 +122,10 @@ public class BookingLifecycleTests : IntegrationTestBase
         TimeProvider.SetUtcNow(TimeProvider.GetUtcNow().AddMinutes(15));
 
         // Act – пытаемся подтвердить
-        using var confirmRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/bookings/{createResult!.BookingId}/confirm");
-        confirmRequest.Headers.Add("X-User-Id", userId.ToString());
-        confirmRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
-
-        var confirmResponse = await Client.SendAsync(confirmRequest);
+        var confirmResponse = await Client.PostWithIdempotencyAsync(
+            $"/api/bookings/{createResult!.BookingId}/confirm",
+            null!,
+            userId: userId.ToString());
 
         // Assert
         confirmResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);

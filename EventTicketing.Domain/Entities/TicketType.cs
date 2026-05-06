@@ -8,12 +8,12 @@ namespace EventTicketing.Domain.Entities
     public class TicketType : BaseEntity
     {
         public Guid Id { get; private set; }
-        public string Name { get; private set; }
+        public string Name { get; private set; } = null!;
         public decimal Price { get; private set; }
         public int Quantity { get; private set; }
         public int Remaining { get; private set; }
         public Guid EventId { get; private set; }
-        public Event Event { get; private set; }
+        public Event Event { get; private set; } = null!;
 
         public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
 

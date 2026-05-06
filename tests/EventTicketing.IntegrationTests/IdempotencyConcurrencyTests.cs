@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.IntegrationTests.Auth;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
@@ -17,8 +16,7 @@ public class IdempotencyConcurrencyTests : IntegrationTestBase
     [Fact]
     public async Task ConcurrentRequests_WithSameIdempotencyKey_CreatesOnlyOneBooking()
     {
-        // Arrange – создаём событие с 2 билетами, чтобы точно хватило на два запроса,
-        // но идемпотентность должна предотвратить дублирование даже при достаточном остатке
+        // Arrange
         var organizerId = Guid.NewGuid();
         var (eventId, ticketTypeId) = await ExecuteDbContextAsync(async db =>
         {
@@ -38,16 +36,13 @@ public class IdempotencyConcurrencyTests : IntegrationTestBase
         // Act – два параллельных запроса с одинаковым ключом
         var task1 = SendBookingRequest(userId, request, idempotencyKey);
         var task2 = SendBookingRequest(userId, request, idempotencyKey);
-        await Task.WhenAll(task1, task2);
+        var responses = await Task.WhenAll(task1, task2);
 
         // Assert
-        var responses = new[] { task1.Result, task2.Result };
-        responses.Should().AllSatisfy(r => r.StatusCode.Should().Be(HttpStatusCode.Created),
-            because: "both should return 201 and identical response body");
+        responses.Should().AllSatisfy(r => r.StatusCode.Should().Be(HttpStatusCode.Created));
 
-        // Проверяем, что тело ответа одинаковое (одинаковый BookingId)
-        var body1 = await task1.Result.Content.ReadFromJsonAsync<CreateBookingResult>();
-        var body2 = await task2.Result.Content.ReadFromJsonAsync<CreateBookingResult>();
+        var body1 = await responses[0].Content.ReadFromJsonAsync<CreateBookingResult>();
+        var body2 = await responses[1].Content.ReadFromJsonAsync<CreateBookingResult>();
         body1!.BookingId.Should().Be(body2!.BookingId);
 
         // В базе только одна бронь

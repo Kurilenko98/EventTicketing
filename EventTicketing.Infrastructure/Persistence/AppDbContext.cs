@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.Persistence;
 
@@ -28,12 +29,24 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
+    // IApplicationDbContext — явная реализация
     IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
     void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
     void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
     void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
     IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
         base.Set<T>().FromSqlRaw(sql, parameters);
+
+    public async Task<ITransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
+    {
+        var tx = await Database.BeginTransactionAsync(isolationLevel, cancellationToken);
+        return new EfTransaction(tx);
+    }
+
+    public ITransaction? CurrentTransaction =>
+        Database.CurrentTransaction is not null
+            ? new EfTransaction(Database.CurrentTransaction)
+            : null;
 
     // ===== Переопределённые SaveChanges с Outbox =====
 
@@ -188,4 +201,22 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
             e.Property(m => m.ProcessedAt).IsRequired();
         });
     }
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+    {
+        base.OnConfiguring(optionsBuilder);
+        if (!optionsBuilder.IsConfigured)
+        {
+            optionsBuilder.UseNpgsql(npgsqlOptions =>
+                npgsqlOptions.EnableRetryOnFailure(
+                    maxRetryCount: 3,
+                    maxRetryDelay: TimeSpan.FromSeconds(10),
+                    errorCodesToAdd: null));
+        }
+    }
+    public async Task<int> ExecuteSqlInterpolatedAsync(FormattableString sql, CancellationToken cancellationToken = default)
+    {
+        return await Database.ExecuteSqlInterpolatedAsync(sql, cancellationToken);
+    }
+
+
 }

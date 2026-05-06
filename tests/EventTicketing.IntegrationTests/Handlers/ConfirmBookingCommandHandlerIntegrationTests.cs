@@ -61,7 +61,8 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             var booking = await db.Bookings
                 .Include(b => b.Tickets)
                 .FirstOrDefaultAsync(b => b.Id == bookingId);
-            booking.Status.Should().Be(BookingStatus.Confirmed);
+            booking.Should().NotBeNull();
+            booking!.Status.Should().Be(BookingStatus.Confirmed);
             booking.Tickets.Should().HaveCount(2);
             result.TicketNumbers.Should().HaveCount(2);
             var outboxCount = await db.OutboxMessages.CountAsync(m => m.Type == "BookingConfirmed");

@@ -23,16 +23,14 @@ namespace EventTicketing.IntegrationTests;
 
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
-        .WithImage("postgres:15-alpine")
-        .WithDatabase("test_db")
-        .WithUsername("test_user")
-        .WithPassword("test_pass")
-        .WithCleanUp(true)
-        .Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:15-alpine")
+    .WithDatabase("test_db")
+    .WithUsername("test_user")
+    .WithPassword("test_pass")
+    .WithCleanUp(true)
+    .Build();
 
-    private readonly RedisContainer _redis = new RedisBuilder()
-        .WithImage("redis:7-alpine")
+    private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine")
         .WithCleanUp(true)
         .Build();
 

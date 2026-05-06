@@ -29,7 +29,7 @@ namespace EventTicketing.Application.Features.Bookings.Queries
                 b.CreatedAt,
                 b.ExpiresAt,
                 b.Items.Sum(i => i.Quantity),
-                b.Items.Sum(i => i.Quantity * i.TicketType.Price)
+                b.Items.Sum(i => i.Quantity * (i.TicketType?.Price ?? 0))
             )).ToList();
         }
     }

@@ -2,6 +2,7 @@
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;

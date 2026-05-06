@@ -35,7 +35,9 @@ namespace EventTicketing.Infrastructure
                 .AddDefaultTokenProviders();
 
             var jwtSettings = configuration.GetSection("Jwt");
-            var key = Encoding.UTF8.GetBytes(jwtSettings["Key"]);
+            var jwtKey = configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("JWT Key is not configured in appsettings or environment.");
+            var key = Encoding.UTF8.GetBytes(jwtKey);
 
             services.AddAuthentication(options =>
             {
@@ -85,14 +87,14 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<ICacheService, RedisCacheService>();
             services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
-            // Внешний слой: повтор при конфликтах конкурентности
+            // 1. ScopedRetryBehavior — самый внешний, управляет повторами
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
 
-            // Идемпотентность с транзакцией (если ещё нет)
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
-
-            // Транзакция, если ещё не открыта
+            // 2. TransactionBehavior — внутри повтора, каждая попытка в новой транзакции
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+
+            // 3. IdempotentCommandBehavior — внутри транзакции
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 

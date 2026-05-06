@@ -1,11 +1,9 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Domain.Entities;
-using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
@@ -19,10 +17,8 @@ public class ConcurrencyScenariosTests : IntegrationTestBase
     [Fact]
     public async Task ConcurrentBooking_LastTicket_OnlyOneSucceeds_AndRemainingIsZero()
     {
-        // Arrange
         var organizerId = Guid.NewGuid();
 
-        // Явный возврат значений через ExecuteDbContextAsync<T>
         var (eventId, ticketTypeId) = await ExecuteDbContextAsync(async db =>
         {
             var ev = new EventBuilder(TimeProvider)
@@ -38,24 +34,18 @@ public class ConcurrencyScenariosTests : IntegrationTestBase
         var user1 = Guid.NewGuid();
         var user2 = Guid.NewGuid();
 
-        // Act: два параллельных запроса
-        var task1 = TryBook(user1, request);
-        var task2 = TryBook(user2, request);
-        await Task.WhenAll(task1, task2);
+        var results = await Task.WhenAll(
+            TryBook(user1, request),
+            TryBook(user2, request));
 
-        var results = new[] { task1.Result, task2.Result };
-
-        // Assert: ровно один успех, одна ошибка
         results.Should().ContainSingle(r => r.IsSuccess);
         results.Should().ContainSingle(r => !r.IsSuccess);
-
         results.Single(r => r.IsSuccess).StatusCode.Should().Be(HttpStatusCode.Created);
 
         await ExecuteDbContextAsync(async db =>
         {
             var ticketType = await db.TicketTypes.FindAsync(ticketTypeId);
             ticketType!.Remaining.Should().Be(0);
-
             var bookings = await db.Bookings.ToListAsync();
             bookings.Should().HaveCount(1);
         });

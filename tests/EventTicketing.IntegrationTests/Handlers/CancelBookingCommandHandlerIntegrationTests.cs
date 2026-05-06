@@ -64,10 +64,12 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var booking = await db.Bookings.FindAsync(bookingId);
-            booking.Status.Should().Be(BookingStatus.Cancelled);
+            booking.Should().NotBeNull();
+            booking!.Status.Should().Be(BookingStatus.Cancelled);
 
             var ticketType = await db.TicketTypes.FindAsync(ticketTypeId);
-            ticketType.Remaining.Should().Be(10);
+            ticketType.Should().NotBeNull();
+            ticketType!.Remaining.Should().Be(10);
         }
     }
 }
