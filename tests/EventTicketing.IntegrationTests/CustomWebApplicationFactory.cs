@@ -1,8 +1,8 @@
-﻿using EventTicketing.Infrastructure.BackgroundJobs;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
 using EventTicketing.Presentation;
-using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Respawn;
 using StackExchange.Redis;
@@ -24,11 +25,11 @@ namespace EventTicketing.IntegrationTests;
 public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:15-alpine")
-    .WithDatabase("test_db")
-    .WithUsername("test_user")
-    .WithPassword("test_pass")
-    .WithCleanUp(true)
-    .Build();
+        .WithDatabase("test_db")
+        .WithUsername("test_user")
+        .WithPassword("test_pass")
+        .WithCleanUp(true)
+        .Build();
 
     private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine")
         .WithCleanUp(true)
@@ -38,7 +39,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     private DbConnection _dbConnection = null!;
 
     public FakeTimeProvider TimeProvider { get; } = new FakeTimeProvider(DateTimeOffset.UtcNow);
-
     public HttpClient HttpClient { get; private set; } = null!;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -67,7 +67,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.InstanceName = "EventTicketing_Test_";
             });
 
-            // Удаляем существующую регистрацию IConnectionMultiplexer и добавляем новую
             services.RemoveAll<IConnectionMultiplexer>();
             services.AddSingleton<IConnectionMultiplexer>(sp =>
                 ConnectionMultiplexer.Connect(_redis.GetConnectionString()));
@@ -80,8 +79,16 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             })
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
-            services.AddTransient<OutboxProcessorJob>();
-            //services.AddTransient(typeof(INotificationHandler<>), typeof(Helpers.NullDomainEventHandler<>));
+            // Удаляем все Hosted Services, чтобы Hangfire и DbInitializer не стартовали в тестах
+            var hostedServiceDescriptors = services
+                .Where(d => d.ServiceType == typeof(IHostedService))
+                .ToList();
+            foreach (var descriptor in hostedServiceDescriptors)
+            {
+                services.Remove(descriptor);
+            }
+
+            services.AddScoped<OutboxProcessorJob>();
         });
     }
 
@@ -92,14 +99,26 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
         HttpClient = CreateClient();
 
-        // Инициализация Respawner
+        // Применяем миграции и сидируем роли ОДИН раз при старте фабрики
+        using (var scope = Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+
+            await db.Database.MigrateAsync();
+            await initializer.SeedRolesAsync();
+        }
+
+        // Настройка Respawner для быстрой очистки данных между тестами
         _dbConnection = new Npgsql.NpgsqlConnection(_postgres.GetConnectionString());
         await _dbConnection.OpenAsync();
+
         _respawner = await Respawner.CreateAsync(_dbConnection, new RespawnerOptions
         {
             DbAdapter = DbAdapter.Postgres,
             SchemasToInclude = new[] { "public" },
-            WithReseed = true // сброс автоинкремента
+            WithReseed = true,
+            TablesToIgnore = new[] { new Respawn.Graph.Table("__EFMigrationsHistory", "public") }
         });
     }
 

@@ -1,8 +1,6 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
-using EventTicketing.Domain.Constants;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Xunit;
@@ -44,17 +42,19 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     public virtual async Task InitializeAsync()
     {
         await Factory.ResetDatabaseAsync();
+
+        // После очистки БД восстанавливаем роли, необходимые для тестов
         using var scope = Factory.Services.CreateScope();
         var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
         await initializer.SeedRolesAsync();
     }
+
     protected async Task ProcessOutboxMessagesAsync()
     {
         using var scope = Factory.Services.CreateScope();
         var job = scope.ServiceProvider.GetRequiredService<OutboxProcessorJob>();
         await job.ProcessAsync();
     }
-
 
     public virtual Task DisposeAsync() => Task.CompletedTask;
 }
