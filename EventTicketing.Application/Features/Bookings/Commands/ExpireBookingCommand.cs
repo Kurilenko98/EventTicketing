@@ -3,4 +3,4 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
-public record ExpireBookingCommand(Guid BookingId) : IRequest, ITransactionalCommand;
+public record ExpireBookingCommand(Guid BookingId) : IRequest, ITransactionalCommand, IConcurrentCommand;

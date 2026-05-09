@@ -1,25 +1,37 @@
 using EventTicketing.Application;
-using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
-using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Presentation.ExceptionHandling;
 using EventTicketing.Presentation.Filters;
 using Hangfire;
-using Hangfire.PostgreSql;  // для AddNpgsql
-using HealthChecks.Redis;   // для AddRedis
+using Hangfire.PostgreSql;
+using HealthChecks.Redis;
+using HealthChecks.UI.Client;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
 using Serilog;
-using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using HealthChecks.UI.Client;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Настройка Serilog (структурированное логирование)
+// ===== Строгая валидация конфигурации (Fail Fast) =====
+builder.Services.AddOptions<JwtOptions>()
+    .BindConfiguration(JwtOptions.SectionName)
+    .Validate(options =>
+    {
+        if (string.IsNullOrWhiteSpace(options.Key) || options.Key.Contains("PLACEHOLDER"))
+            return false;
+
+        // Дополнительная секьюрити-проверка длины ключа (HS256 требует минимум 256 бит / 32 символа)
+        if (options.Key.Length < 32)
+            return false;
+
+        return true;
+    }, "CRITICAL ERROR: JWT Key is missing, uses placeholder, or is too short. App startup aborted.")
+    .ValidateOnStart(); // <-- Именно это заставит проверку ждать финализации конфигурации фабрикой
+
+// ... остальной код builder.Services
 builder.Host.UseSerilog((context, config) =>
 {
     config.ReadFrom.Configuration(context.Configuration)
@@ -27,53 +39,61 @@ builder.Host.UseSerilog((context, config) =>
           .WriteTo.Console();
 });
 
-
+// ===== Services =====
 builder.Services.AddControllers(opt =>
 {
     opt.Filters.Add<IdempotencyHeaderFilter>();
 });
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(options =>
-    options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("DefaultConnection"))));
-;
+        options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("DefaultConnection"))));
 builder.Services.AddHangfireServer();
-
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("Default", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+        {
+            policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+        }
+        else
+        {
+            // Production – жёсткая проверка
+            var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?
+                .Split(',', StringSplitOptions.RemoveEmptyEntries);
+            if (allowedOrigins is null || allowedOrigins.Length == 0)
+                throw new InvalidOperationException("CORS AllowedOrigins must be configured in Production environment.");
+            policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader();
+        }
     });
 });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Event Ticketing API", Version = "v1" });
+    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo { Title = "Event Ticketing API", Version = "v1" });
 
-    // Настройка JWT в Swagger
-    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
     {
         Description = "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token",
         Name = "Authorization",
-        In = ParameterLocation.Header,
-        Type = SecuritySchemeType.ApiKey,
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
         Scheme = "Bearer"
     });
 
-    c.AddSecurityRequirement(new OpenApiSecurityRequirement
+    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
     {
         {
-            new OpenApiSecurityScheme
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
             {
-                Reference = new OpenApiReference
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
                 {
-                    Type = ReferenceType.SecurityScheme,
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
                     Id = "Bearer"
                 }
             },
@@ -83,32 +103,31 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 builder.Services.AddHttpContextAccessor();
-
 builder.Services.AddSingleton(TimeProvider.System);
 
-
 builder.Services.AddInfrastructure(builder.Configuration);
-
 builder.Services.AddApplication();
 
 builder.Services.AddHealthChecks()
     .AddNpgSql(
         builder.Configuration.GetConnectionString("DefaultConnection")!,
-        "SELECT 1;", // Тестовый запрос (необязательно, но полезно)
+        "SELECT 1;",
         name: "postgresql",
         tags: new[] { "db", "sql" })
     .AddRedis(
         builder.Configuration.GetConnectionString("Redis")!,
         name: "redis",
         tags: new[] { "cache" });
+
 var app = builder.Build();
 
-//Настройка конвейера HTTP
+// ===== HTTP Pipeline =====
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
 app.UseSerilogRequestLogging(options =>
 {
     options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
@@ -118,7 +137,7 @@ app.UseSerilogRequestLogging(options =>
     };
 });
 
-app.UseCors("AllowAll");
+app.UseCors("Default");
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -130,7 +149,6 @@ if (!app.Environment.IsEnvironment("Testing"))
         Authorization = new[] { new HangfireAuthorizationFilter() }
     });
 
-    // Явно передаем CancellationToken.None
     RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
         job => job.ProcessExpiredBookingsAsync(CancellationToken.None),
         Cron.Minutely);
