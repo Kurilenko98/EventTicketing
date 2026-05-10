@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Idempotency;
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure.Auth;
@@ -83,6 +84,9 @@ namespace EventTicketing.Infrastructure
 
             // 3. IdempotentCommandBehavior — внутри транзакции
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
+
+            services.AddScoped<IIdempotencyService, IdempotencyService>();
+
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 

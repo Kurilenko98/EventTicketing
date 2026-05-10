@@ -1,8 +1,9 @@
-﻿using EventTicketing.Domain.Exceptions;
+﻿using EventTicketing.Application.Common.Idempotency;
+using EventTicketing.Domain.Exceptions;
+using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using FluentValidation;
 
 namespace EventTicketing.Presentation.ExceptionHandling;
 
@@ -21,6 +22,8 @@ public class GlobalExceptionHandler : IExceptionHandler
         _logger = logger;
         _problemDetailsService = problemDetailsService;
     }
+
+
 
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -89,6 +92,11 @@ public class GlobalExceptionHandler : IExceptionHandler
             case ArgumentException or InvalidOperationException:
                 SetProblem(problemDetails, 400, "Bad request", exception.Message, "15.5.1");
                 break;
+            case IdempotencyConflictException ex:
+                SetProblem(problemDetails, 409, "Conflict", ex.Message, "15.5.10");
+                context.Response.Headers["Retry-After"] = "2";
+                break;
+
 
             default:
                 problemDetails.Detail = _env.IsDevelopment() ? exception.Message : "An unexpected error occurred.";

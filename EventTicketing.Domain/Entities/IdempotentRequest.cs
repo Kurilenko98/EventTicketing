@@ -15,4 +15,9 @@ public class IdempotentRequest
     }
 
     private IdempotentRequest() { }
+
+    internal void UpdateResponseJson(string json)
+    {
+        ResponseJson = json;
+    }
 }
