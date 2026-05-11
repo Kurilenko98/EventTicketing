@@ -95,6 +95,8 @@ namespace EventTicketing.Infrastructure
 
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
+            services.AddTransient<ICacheTagProvider<GetEventsQuery>, GetEventsCacheTagProvider>();
+
             return services;
         }
     }

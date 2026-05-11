@@ -15,24 +15,23 @@ public class EventCacheInvalidationHandler :
 
     public EventCacheInvalidationHandler(ICacheService cacheService) => _cacheService = cacheService;
 
+    // Структурные изменения — инвалидируем и список, и детали
     public Task Handle(EventCreatedEvent notification, CancellationToken ct) =>
-        _cacheService.InvalidateTagAsync(CacheConstants.EventsListTag, ct);
+        InvalidateFullEventData(notification.EventId, ct);
 
-    public async Task Handle(EventUpdatedEvent notification, CancellationToken ct)
-    {
-        await _cacheService.InvalidateTagAsync(CacheConstants.EventsListTag, ct);
-        await _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
-    }
+    public Task Handle(EventUpdatedEvent notification, CancellationToken ct) =>
+        InvalidateFullEventData(notification.EventId, ct);
 
-    public async Task Handle(EventDeletedEvent notification, CancellationToken ct)
-    {
-        await _cacheService.InvalidateTagAsync(CacheConstants.EventsListTag, ct);
-        await _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
-    }
+    public Task Handle(EventDeletedEvent notification, CancellationToken ct) =>
+        InvalidateFullEventData(notification.EventId, ct);
 
-    public async Task Handle(EventCapacityChangedEvent notification, CancellationToken ct)
+    // Изменение вместимости — только детали мероприятия
+    public Task Handle(EventCapacityChangedEvent notification, CancellationToken ct) =>
+        _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
+
+    private async Task InvalidateFullEventData(Guid eventId, CancellationToken ct)
     {
+        await _cacheService.InvalidateTagAsync($"events:{eventId}", ct);
         await _cacheService.InvalidateTagAsync(CacheConstants.EventsListTag, ct);
-        await _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
     }
 }
