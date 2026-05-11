@@ -15,8 +15,6 @@ namespace EventTicketing.Domain.Entities
         public Guid EventId { get; private set; }
         public Event Event { get; private set; } = null!;
 
-        public ICollection<BookingItem> BookingItems { get; private set; } = new List<BookingItem>();
-
         public TicketType(string name, decimal price, int quantity, Guid eventId)
         {
             Id = Guid.NewGuid();

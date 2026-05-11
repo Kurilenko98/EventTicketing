@@ -505,7 +505,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("EventTicketing.Domain.Entities.TicketType", "TicketType")
-                        .WithMany("BookingItems")
+                        .WithMany()
                         .HasForeignKey("TicketTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -606,11 +606,6 @@ namespace EventTicketing.Infrastructure.Migrations
             modelBuilder.Entity("EventTicketing.Domain.Entities.Event", b =>
                 {
                     b.Navigation("TicketTypes");
-                });
-
-            modelBuilder.Entity("EventTicketing.Domain.Entities.TicketType", b =>
-                {
-                    b.Navigation("BookingItems");
                 });
 #pragma warning restore 612, 618
         }

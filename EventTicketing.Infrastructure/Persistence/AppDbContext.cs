@@ -135,11 +135,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
                   .HasColumnType("xid")
                   .IsConcurrencyToken()
                   .ValueGeneratedOnAddOrUpdate();
-
-            entity.HasMany(tt => tt.BookingItems)
-                  .WithOne(bi => bi.TicketType)
-                  .HasForeignKey(bi => bi.TicketTypeId)
-                  .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Booking>(entity =>
@@ -173,6 +168,11 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         {
             entity.HasKey(bi => bi.Id);
             entity.Property(bi => bi.Quantity).IsRequired();
+
+            entity.HasOne(bi => bi.TicketType)
+      .WithMany()
+      .HasForeignKey(bi => bi.TicketTypeId)
+      .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Ticket>(entity =>
