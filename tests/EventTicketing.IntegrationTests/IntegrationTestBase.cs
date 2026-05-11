@@ -56,5 +56,12 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         await job.ProcessAsync();
     }
 
+    protected async Task ProcessExpiredBookingsAsync()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var expiryService = scope.ServiceProvider.GetRequiredService<IBookingExpiryService>();
+        await expiryService.ProcessExpiredBookingsAsync(CancellationToken.None);
+    }
+
     public virtual Task DisposeAsync() => Task.CompletedTask;
 }

@@ -45,8 +45,10 @@ public class BackgroundJobTests : IntegrationTestBase
             return booking.Id;
         });
 
+        // Сдвигаем время на 15 минут вперед
         TimeProvider.SetUtcNow(TimeProvider.GetUtcNow().AddMinutes(15));
 
+        // Симулируем конкурентную модификацию другого процесса
         await ExecuteDbContextAsync(async db =>
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
@@ -54,13 +56,14 @@ public class BackgroundJobTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        using var scope = Services.CreateScope();
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-        await mediator.Send(new ExpireBookingCommand(bookingId));
+        // Вызываем сервис истечения – он должен корректно обработать, даже с конкурирующими изменениями (CTE атомарно)
+        await ProcessExpiredBookingsAsync();
 
         await ExecuteDbContextAsync(async db =>
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
+            // Изначально 10, зарезервировано 2, потом ещё 1 = осталось 7.
+            // После истечения брони на 2 билета возвращаются, остаётся 9.
             tt!.Remaining.Should().Be(9);
             var booking = await db.Bookings.FindAsync(bookingId);
             booking!.Status.Should().Be(BookingStatus.Expired);

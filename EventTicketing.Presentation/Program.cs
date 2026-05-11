@@ -119,6 +119,9 @@ builder.Services.AddHealthChecks()
         name: "redis",
         tags: new[] { "cache" });
 
+builder.Services.AddHostedService<OutboxBackgroundService>();
+builder.Services.AddHostedService<BookingExpiryBackgroundService>();
+
 var app = builder.Build();
 
 // ===== HTTP Pipeline =====
@@ -141,22 +144,6 @@ app.UseCors("Default");
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
-
-if (!app.Environment.IsEnvironment("Testing"))
-{
-    app.UseHangfireDashboard("/hangfire", new DashboardOptions
-    {
-        Authorization = new[] { new HangfireAuthorizationFilter() }
-    });
-
-    RecurringJob.AddOrUpdate<BookingExpiryJob>("release-expired-bookings",
-        job => job.ProcessExpiredBookingsAsync(CancellationToken.None),
-        Cron.Minutely);
-
-    RecurringJob.AddOrUpdate<OutboxProcessorJob>("process-outbox",
-        job => job.ProcessAsync(CancellationToken.None),
-        Cron.Minutely);
-}
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

@@ -56,8 +56,8 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
             services.AddHostedService<DbInitializer>();
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
-            services.AddTransient<BookingExpiryJob>();
-
+            //services.AddTransient<BookingExpiryJob>();
+            services.AddScoped<IBookingExpiryService, BookingExpiryService>();
             // Redis
             services.AddStackExchangeRedisCache(options =>
             {

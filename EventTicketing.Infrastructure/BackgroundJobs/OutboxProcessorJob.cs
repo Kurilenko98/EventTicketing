@@ -29,10 +29,13 @@ public class OutboxProcessorJob
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var messages = await context.OutboxMessages
-            .Where(m => m.ProcessedAt == null && m.RetryCount < 3)
-            .OrderBy(m => m.CreatedAt)
-            .Take(100)
-            .ToListAsync(cancellationToken);
+    .FromSqlRaw(@"
+        SELECT * FROM public.""OutboxMessages""
+        WHERE ""ProcessedAt"" IS NULL AND ""RetryCount"" < 3
+        ORDER BY ""CreatedAt""
+        LIMIT 100
+        FOR UPDATE SKIP LOCKED")
+    .ToListAsync(cancellationToken);
 
         if (messages.Count == 0)
             return;
