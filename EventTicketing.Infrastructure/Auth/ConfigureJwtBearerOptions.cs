@@ -7,11 +7,11 @@ namespace EventTicketing.Infrastructure.Auth;
 
 public class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearerOptions>
 {
-    private readonly JwtOptions _jwtOptions;
+    private readonly JwtSettings _jwtSettings;
 
-    public ConfigureJwtBearerOptions(IOptions<JwtOptions> jwtOptions)
+    public ConfigureJwtBearerOptions(IOptions<JwtSettings> jwtSettings)
     {
-        _jwtOptions = jwtOptions.Value;
+        _jwtSettings = jwtSettings.Value;
     }
 
     public void Configure(JwtBearerOptions options)
@@ -21,11 +21,11 @@ public class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearerOptions
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtOptions.Key)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key)),
             ValidateIssuer = true,
-            ValidIssuer = _jwtOptions.Issuer,
+            ValidIssuer = _jwtSettings.Issuer,
             ValidateAudience = true,
-            ValidAudience = _jwtOptions.Audience,
+            ValidAudience = _jwtSettings.Audience,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };

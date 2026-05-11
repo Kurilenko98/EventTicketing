@@ -16,20 +16,18 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 // ===== Строгая валидация конфигурации (Fail Fast) =====
-builder.Services.AddOptions<JwtOptions>()
-    .BindConfiguration(JwtOptions.SectionName)
-    .Validate(options =>
+var jwtSection = builder.Configuration.GetSection("Jwt");
+builder.Services.AddOptions<JwtSettings>()
+    .BindConfiguration("Jwt")
+    .Validate(settings =>
     {
-        if (string.IsNullOrWhiteSpace(options.Key) || options.Key.Contains("PLACEHOLDER"))
+        if (string.IsNullOrWhiteSpace(settings.Key) || settings.Key.Contains("PLACEHOLDER"))
             return false;
-
-        // Дополнительная секьюрити-проверка длины ключа (HS256 требует минимум 256 бит / 32 символа)
-        if (options.Key.Length < 32)
+        if (settings.Key.Length < 32)
             return false;
-
         return true;
-    }, "CRITICAL ERROR: JWT Key is missing, uses placeholder, or is too short. App startup aborted.")
-    .ValidateOnStart(); // <-- Именно это заставит проверку ждать финализации конфигурации фабрикой
+    }, "JWT Key is missing, placeholder, or too short.")
+    .ValidateOnStart();
 
 // ... остальной код builder.Services
 builder.Host.UseSerilog((context, config) =>
