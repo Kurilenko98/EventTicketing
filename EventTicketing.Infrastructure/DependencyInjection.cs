@@ -90,6 +90,9 @@ namespace EventTicketing.Infrastructure
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
+            services.AddTransient<IdempotentKeyCleanupJob>();
+            services.AddTransient<CleanupOldOutboxMessagesJob>();
+
             return services;
         }
     }

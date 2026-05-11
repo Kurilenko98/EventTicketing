@@ -145,6 +145,26 @@ app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
+if (!app.Environment.IsEnvironment("Testing"))
+{
+    app.UseHangfireDashboard("/hangfire", new DashboardOptions
+    {
+        Authorization = new[] { new HangfireAuthorizationFilter() }
+    });
+
+    // Административные задачи, выполняемые раз в сутки ночью
+    RecurringJob.AddOrUpdate<IdempotentKeyCleanupJob>(
+        "cleanup-idempotent-keys",
+        job => job.CleanupAsync(CancellationToken.None),
+        "0 3 * * *");
+
+    RecurringJob.AddOrUpdate<CleanupOldOutboxMessagesJob>(
+        "cleanup-old-outbox-messages",
+        job => job.CleanupAsync(CancellationToken.None),
+        "0 3 * * *");
+}
+
+
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     Predicate = _ => true,
