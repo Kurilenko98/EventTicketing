@@ -3,7 +3,7 @@ using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore; 
+using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
@@ -22,6 +22,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
     {
+        // Проверка прав не нужна: контроллер гарантирует, что request.UserId — текущий пользователь
+
         var ev = await _context.Set<Event>()
             .FirstOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
 
@@ -32,7 +34,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
         var ticketType = await _context.Set<TicketType>()
-    .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
+            .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
 
         if (ticketType == null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);

@@ -2,6 +2,7 @@
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
+using EventTicketing.IntegrationTests.TestServices;
 using EventTicketing.Presentation;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -97,6 +98,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             }
 
             services.AddScoped<OutboxProcessorJob>();
+
+            services.RemoveAll<ICurrentUserService>();
+            services.AddScoped<ICurrentUserService>(sp =>
+                ActivatorUtilities.CreateInstance<FakeCurrentUserService>(sp));
         });
     }
 

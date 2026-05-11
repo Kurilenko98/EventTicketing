@@ -1,8 +1,10 @@
-﻿using EventTicketing.Application.Features.Bookings.Commands;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.TestServices;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,9 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         using (var arrangeScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)arrangeScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
+
             var db = arrangeScope.ServiceProvider.GetRequiredService<AppDbContext>();
 
             var ev = new EventBuilder(TimeProvider)
@@ -46,15 +51,15 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         var command = new ConfirmBookingCommand(bookingId, userId);
 
-        // Первое подтверждение
         ConfirmBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)actScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
             var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
             result = await mediator.Send(command, CancellationToken.None);
         }
 
-        // Проверка после первого подтверждения
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -72,11 +77,12 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
         // Второе подтверждение (идемпотентность)
         using (var actScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)actScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
             var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
             await mediator.Send(command, CancellationToken.None);
         }
 
-        // После второго подтверждения outbox‑сообщений по‑прежнему одно
         using (var assertScope = Factory.Services.CreateScope())
         {
             var db = assertScope.ServiceProvider.GetRequiredService<AppDbContext>();

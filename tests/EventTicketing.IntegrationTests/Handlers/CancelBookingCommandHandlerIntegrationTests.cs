@@ -1,8 +1,10 @@
-﻿using EventTicketing.Application.Features.Bookings.Commands;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.TestServices;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +27,9 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         using (var arrangeScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)arrangeScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
+
             var db = arrangeScope.ServiceProvider.GetRequiredService<AppDbContext>();
 
             var ev = new EventBuilder(TimeProvider)
@@ -53,6 +58,8 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
         using (var actScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)actScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
             var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
             await mediator.Send(command, CancellationToken.None);
         }

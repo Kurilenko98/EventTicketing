@@ -1,8 +1,10 @@
-﻿using EventTicketing.Application.Features.Bookings.Commands;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.IntegrationTests.TestServices;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -19,11 +21,15 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
     public async Task ShouldCreateBookingAndDecreaseRemaining()
     {
         var organizerId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         Guid eventId;
         Guid ticketTypeId;
 
         using (var arrangeScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)arrangeScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
+
             var db = arrangeScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var ev = new EventBuilder(TimeProvider)
                 .WithTitle("Test Event")
@@ -37,11 +43,13 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketTypeId, 3);
+        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 3);
 
         CreateBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)actScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
             var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
             result = await mediator.Send(command, CancellationToken.None);
         }
@@ -66,11 +74,15 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
     public async Task ShouldThrowWhenNotEnoughTickets()
     {
         var organizerId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
         Guid eventId;
         Guid ticketTypeId;
 
         using (var arrangeScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)arrangeScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
+
             var db = arrangeScope.ServiceProvider.GetRequiredService<AppDbContext>();
             var ev = new EventBuilder(TimeProvider)
                 .WithOrganizer(organizerId)
@@ -83,10 +95,12 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(Guid.NewGuid(), eventId, ticketTypeId, 2);
+        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 2);
 
         using (var actScope = Factory.Services.CreateScope())
         {
+            var userService = (FakeCurrentUserService)actScope.ServiceProvider.GetRequiredService<ICurrentUserService>();
+            userService.SetUser(userId);
             var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
             Func<Task> act = async () => await mediator.Send(command, CancellationToken.None);
             await act.Should().ThrowAsync<BusinessRuleViolationException>();

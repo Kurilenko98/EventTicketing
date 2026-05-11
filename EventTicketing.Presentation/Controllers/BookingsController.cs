@@ -25,7 +25,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost]
         public async Task<ActionResult<CreateBookingResult>> CreateBooking([FromBody] CreateBookingRequest request)
         {
-            var userId = _currentUserService.UserId;
+            var userId = _currentUserService.GetRequiredUserId();
             var command = new CreateBookingCommand(userId, request.EventId, request.TicketTypeId, request.Quantity);
             var result = await _mediator.Send(command);
             return CreatedAtAction(nameof(GetBookingById), new { id = result.BookingId }, result);
@@ -34,7 +34,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost("{id}/confirm")]
         public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id)
         {
-            var userId = _currentUserService.UserId;
+            var userId = _currentUserService.GetRequiredUserId();
             var result = await _mediator.Send(new ConfirmBookingCommand(id, userId));
             return Ok(result);
         }
@@ -42,7 +42,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost("{id}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid id)
         {
-            var userId = _currentUserService.UserId;
+            var userId = _currentUserService.GetRequiredUserId();
             await _mediator.Send(new CancelBookingCommand(id, userId));
             return NoContent();
         }
@@ -57,7 +57,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpGet]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
         {
-            var userId = _currentUserService.UserId;
+            var userId = _currentUserService.GetRequiredUserId();
             var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
             return Ok(bookings);
         }
@@ -65,7 +65,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpGet("user/{userId}")]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
-            var currentUserId = _currentUserService.UserId;
+            var currentUserId = _currentUserService.GetRequiredUserId();
             var isAdmin = User.IsInRole(Roles.Admin);
 
             if (currentUserId != userId && !isAdmin)

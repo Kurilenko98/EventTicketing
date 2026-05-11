@@ -30,4 +30,11 @@ public class CurrentUserService : ICurrentUserService
     public bool IsAuthenticated => _httpContextAccessor.HttpContext?.User?.Identity?.IsAuthenticated ?? false;
 
     public bool IsInRole(string role) => _httpContextAccessor.HttpContext?.User?.IsInRole(role) ?? false;
+    public Guid GetRequiredUserId()
+    {
+        var userId = UserId;
+        if (userId == Guid.Empty)
+            throw new UnauthorizedAccessException("User is not authenticated.");
+        return userId;
+    }
 }
