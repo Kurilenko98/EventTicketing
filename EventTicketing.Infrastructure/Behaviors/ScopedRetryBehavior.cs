@@ -9,7 +9,7 @@ using Polly.Retry;
 namespace EventTicketing.Infrastructure.Behaviors;
 
 public class ScopedRetryBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IRequest<TResponse>
+    where TRequest : IConcurrentCommand
 {
     private readonly ResiliencePipeline _retryPipeline;
     private readonly IChangeTrackerCleaner _cleaner;
