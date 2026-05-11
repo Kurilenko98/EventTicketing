@@ -3,7 +3,7 @@ using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Npgsql.EntityFrameworkCore.PostgreSQL;
+using NpgsqlTypes;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
@@ -11,10 +11,7 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
 {
     private readonly IApplicationDbContext _context;
 
-    public GetEventsQueryHandler(IApplicationDbContext context)
-    {
-        _context = context;
-    }
+    public GetEventsQueryHandler(IApplicationDbContext context) => _context = context;
 
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
     {
@@ -22,10 +19,10 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
 
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
-            var term = request.SearchTerm;
+            var term = request.SearchTerm.Trim();
             query = query.Where(e =>
-                EF.Functions.ILike(e.Title, $"%{term}%") ||
-                EF.Functions.ILike(e.Description, $"%{term}%"));
+                EF.Property<NpgsqlTsVector>(e, "SearchVector")
+                    .Matches(EF.Functions.PlainToTsQuery("english", term)));
         }
 
         if (request.FromDate.HasValue)

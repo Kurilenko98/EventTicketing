@@ -6,8 +6,9 @@ using EventTicketing.Domain.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
+using NpgsqlTypes;
 using System.Data;
+using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Persistence;
 
@@ -107,6 +108,18 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
                   .WithOne(tt => tt.Event)
                   .HasForeignKey(tt => tt.EventId)
                   .OnDelete(DeleteBehavior.Cascade);
+
+            // Новый полнотекстовый поиск
+            entity.Property<NpgsqlTsVector>("SearchVector")
+                .HasColumnName("SearchVector")
+                .HasComputedColumnSql(
+                    @"to_tsvector('english', coalesce(""Title"", '') || ' ' || coalesce(""Description"", ''))",
+                    stored: true)
+                .ValueGeneratedOnAddOrUpdate();
+
+            entity.HasIndex("SearchVector")
+                .HasMethod("GIN")
+                .HasDatabaseName("IX_Events_SearchVector");
         });
 
         builder.Entity<TicketType>(entity =>
