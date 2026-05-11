@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
@@ -30,12 +31,16 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 
-        var toRemoveIds = ev.GetTicketTypeIdsToRemove(request.TicketTypes);
+        var ticketTypeInfos = request.TicketTypes
+            .Select(t => new TicketTypeInfo(t.Id, t.Name, t.Price, t.Quantity))
+            .ToList();
+
+        var toRemoveIds = ev.GetTicketTypeIdsToRemove(ticketTypeInfos);
 
         var hasBookings = toRemoveIds.Any() && await _context.Set<BookingItem>()
             .AnyAsync(bi => toRemoveIds.Contains(bi.TicketTypeId), cancellationToken);
 
-        ev.UpdateTicketTypes(request.TicketTypes, hasBookings);
+        ev.UpdateTicketTypes(ticketTypeInfos, hasBookings);
 
         await _context.SaveChangesAsync(cancellationToken);
         return Unit.Value;

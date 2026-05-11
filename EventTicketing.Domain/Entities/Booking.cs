@@ -32,13 +32,12 @@ namespace EventTicketing.Domain.Entities
             Items.Add(new BookingItem(ticketTypeId, quantity));
         }
 
-        public void Confirm(TimeProvider timeProvider)
+        public void Confirm(DateTimeOffset confirmedAt)
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
-            if (timeProvider.GetUtcNow() > ExpiresAt)
+            if (confirmedAt > ExpiresAt)
                 throw new InvalidOperationException("Booking has expired.");
-
             Status = BookingStatus.Confirmed;
             GenerateTickets();
             AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));

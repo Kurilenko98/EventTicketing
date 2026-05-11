@@ -38,7 +38,7 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             return new ConfirmBookingResult(numbers);
         }
 
-        booking.Confirm(_timeProvider);
+        booking.Confirm(_timeProvider.GetUtcNow());
 
         foreach (var ticket in booking.Tickets)
             _context.Add(ticket);

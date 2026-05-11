@@ -26,7 +26,7 @@ public class BookingTests
         booking.AddItem(ticketType.Id, 2);
 
         // Act
-        booking.Confirm(_timeProvider);
+        booking.Confirm(_timeProvider.GetUtcNow());
 
         // Assert
         Assert.Equal(BookingStatus.Confirmed, booking.Status);
@@ -46,7 +46,7 @@ public class BookingTests
         _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider));
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow()));
     }
 
     [Fact]
@@ -56,10 +56,10 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 1);
-        booking.Confirm(_timeProvider);
+        booking.Confirm(_timeProvider.GetUtcNow());
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider));
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow()));
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
-        booking.Confirm(_timeProvider);
+        booking.Confirm(_timeProvider.GetUtcNow());
 
         // Act
         booking.Cancel();

@@ -12,4 +12,5 @@ public record UpdateEventCommand(
     string Location,
     List<TicketTypeUpdateInput> TicketTypes) : IRequest<Unit>;
 
-public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity) : ITicketTypeInput;
+// Application/Features/Events/Commands/UpdateEventCommand.cs
+public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity);

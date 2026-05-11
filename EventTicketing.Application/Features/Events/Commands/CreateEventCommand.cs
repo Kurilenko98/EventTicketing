@@ -12,7 +12,5 @@ public record CreateEventCommand(
     string Location,
     List<TicketTypeInput> TicketTypes) : IRequest<Guid>;
 
-public record TicketTypeInput(string Name, decimal Price, int Quantity) : ITicketTypeInput
-{
-    Guid? ITicketTypeInput.Id => null;
-}
+// Application/Features/Events/Commands/CreateEventCommand.cs
+public record TicketTypeInput(string Name, decimal Price, int Quantity);
