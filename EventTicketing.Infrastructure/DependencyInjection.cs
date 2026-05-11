@@ -93,6 +93,8 @@ namespace EventTicketing.Infrastructure
             services.AddTransient<IdempotentKeyCleanupJob>();
             services.AddTransient<CleanupOldOutboxMessagesJob>();
 
+            services.AddSingleton<IDistributedLock, RedisLockService>();
+
             return services;
         }
     }
