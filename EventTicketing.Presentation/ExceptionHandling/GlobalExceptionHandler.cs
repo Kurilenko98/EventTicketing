@@ -7,12 +7,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Presentation.ExceptionHandling;
 
+/// <summary>
+/// Centralized exception handler that maps domain exceptions to RFC 7807 Problem Details.
+/// </summary>
 public class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<GlobalExceptionHandler> _logger;
     private readonly IProblemDetailsService _problemDetailsService;
 
+    /// <summary>Initializes a new instance of the <see cref="GlobalExceptionHandler"/> class.</summary>
     public GlobalExceptionHandler(
         IWebHostEnvironment env,
         ILogger<GlobalExceptionHandler> logger,
@@ -24,7 +28,7 @@ public class GlobalExceptionHandler : IExceptionHandler
     }
 
 
-
+    /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,

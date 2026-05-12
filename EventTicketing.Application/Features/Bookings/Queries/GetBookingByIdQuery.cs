@@ -4,6 +4,9 @@ namespace EventTicketing.Application.Features.Bookings.Queries
 {
     public record GetBookingByIdQuery(Guid BookingId) : IRequest<BookingDto>;
 
+    /// <summary>
+    /// Full booking details.
+    /// </summary>
     public record BookingDto(
         Guid Id,
         string Status,
@@ -13,6 +16,13 @@ namespace EventTicketing.Application.Features.Bookings.Queries
         List<TicketDto> Tickets
     );
 
+    /// <summary>
+    /// A line item within a booking.
+    /// </summary>
     public record BookingItemDto(Guid TicketTypeId, string TicketTypeName, int Quantity, decimal Price);
+
+    /// <summary>
+    /// A generated ticket after booking confirmation.
+    /// </summary>
     public record TicketDto(string TicketNumber, string Status);
 }

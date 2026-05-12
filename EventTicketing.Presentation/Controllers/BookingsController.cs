@@ -8,6 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace EventTicketing.Presentation.Controllers
 {
+    /// <summary>
+    /// Booking lifecycle management. Requires authentication.
+    /// </summary>
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -16,12 +19,16 @@ namespace EventTicketing.Presentation.Controllers
         private readonly IMediator _mediator;
         private readonly ICurrentUserService _currentUserService;
 
+        /// <summary>Initializes a new instance of the <see cref="BookingsController"/> class.</summary>
         public BookingsController(IMediator mediator, ICurrentUserService currentUserService)
         {
             _mediator = mediator;
             _currentUserService = currentUserService;
         }
 
+        /// <summary>
+        /// Reserve tickets for an event. Creates a pending booking that expires after 10 minutes.
+        /// </summary>
         [HttpPost]
         public async Task<ActionResult<CreateBookingResult>> CreateBooking([FromBody] CreateBookingRequest request)
         {
@@ -31,6 +38,9 @@ namespace EventTicketing.Presentation.Controllers
             return CreatedAtAction(nameof(GetBookingById), new { id = result.BookingId }, result);
         }
 
+        /// <summary>
+        /// Confirm a pending booking. Generates tickets and marks the booking as completed.
+        /// </summary>
         [HttpPost("{id}/confirm")]
         public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id)
         {
@@ -39,6 +49,9 @@ namespace EventTicketing.Presentation.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Cancel a booking. Releases reserved seats back to the event.
+        /// </summary>
         [HttpPost("{id}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid id)
         {
@@ -47,6 +60,9 @@ namespace EventTicketing.Presentation.Controllers
             return NoContent();
         }
 
+        /// <summary>
+        /// Get booking details by ID.
+        /// </summary>
         [HttpGet("{id}")]
         public async Task<ActionResult<BookingDto>> GetBookingById(Guid id)
         {
@@ -54,6 +70,9 @@ namespace EventTicketing.Presentation.Controllers
             return Ok(booking);
         }
 
+        /// <summary>
+        /// Get all bookings of the currently authenticated user.
+        /// </summary>
         [HttpGet]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
         {
@@ -62,6 +81,9 @@ namespace EventTicketing.Presentation.Controllers
             return Ok(bookings);
         }
 
+        /// <summary>
+        /// Get bookings of a specific user (Admin only, or the user themselves).
+        /// </summary>
         [HttpGet("user/{userId}")]
         public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
         {
@@ -76,5 +98,8 @@ namespace EventTicketing.Presentation.Controllers
         }
     }
 
+    /// <summary>
+    /// Request body for creating a new booking.
+    /// </summary>
     public record CreateBookingRequest(Guid EventId, Guid TicketTypeId, int Quantity);
 }

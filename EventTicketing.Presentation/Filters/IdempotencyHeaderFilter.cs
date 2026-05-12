@@ -4,11 +4,15 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace EventTicketing.Presentation.Filters;
 
+/// <summary>
+/// Action filter that enforces the presence of the Idempotency-Key header for mutating requests.
+/// </summary>
 public class IdempotencyHeaderFilter : IAsyncActionFilter
 {
     private const string HeaderName = "Idempotency-Key";
     private static readonly string[] ExcludedPaths = { "/api/auth/register", "/api/auth/login" };
 
+    /// <inheritdoc />
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
 

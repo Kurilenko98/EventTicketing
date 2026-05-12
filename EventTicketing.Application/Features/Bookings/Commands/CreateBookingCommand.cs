@@ -7,6 +7,9 @@ namespace EventTicketing.Application.Features.Bookings.Commands
     : IRequest<CreateBookingResult>, IIdempotentCommand<CreateBookingResult>,
       IConcurrentCommand, ITransactionalCommand, IUserRequest;
 
+    /// <summary>
+    /// Result returned after successfully reserving tickets.
+    /// </summary>
     public record CreateBookingResult(Guid BookingId, DateTimeOffset ExpiresAt);
 
 }

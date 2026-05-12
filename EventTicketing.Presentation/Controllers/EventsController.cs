@@ -5,9 +5,13 @@ using EventTicketing.Application.Features.Events.Queries;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using EventTicketing.Presentation.Models.Requests;
 
 namespace EventTicketing.Presentation.Controllers;
 
+/// <summary>
+/// Event management. Public read access; create/edit/delete for Organizer and Admin.
+/// </summary>
 [Route("api/[controller]")]
 [ApiController]
 [Authorize]
@@ -16,13 +20,16 @@ public class EventsController : ControllerBase
     private readonly IMediator _mediator;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>Initializes a new instance of the <see cref="EventsController"/> class.</summary>
     public EventsController(IMediator mediator, ICurrentUserService currentUserService)
     {
         _mediator = mediator;
         _currentUserService = currentUserService;
     }
 
-
+    /// <summary>
+    /// List events with pagination and optional filters.
+    /// </summary>
     [HttpGet]
     [AllowAnonymous]
     public async Task<ActionResult<PaginatedList<EventDto>>> GetEvents([FromQuery] GetEventsQuery query)
@@ -31,6 +38,9 @@ public class EventsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Get event details including ticket types and remaining availability.
+    /// </summary>
     [HttpGet("{id}")]
     [AllowAnonymous]
     public async Task<ActionResult<EventDetailDto>> GetEvent(Guid id)
@@ -39,6 +49,9 @@ public class EventsController : ControllerBase
         return Ok(result);
     }
 
+    /// <summary>
+    /// Create a new event (Organizer/Admin only).
+    /// </summary>
     [HttpPost]
     [Authorize(Roles = "Admin,Organizer")]
     public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventRequest request)
@@ -60,6 +73,9 @@ public class EventsController : ControllerBase
         return CreatedAtAction(nameof(GetEvent), new { id }, id);
     }
 
+    /// <summary>
+    /// Update an existing event (Organizer/Admin only).
+    /// </summary>
     [HttpPut("{id}")]
     [Authorize(Roles = "Admin,Organizer")]
     public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventCommand command)
@@ -70,6 +86,9 @@ public class EventsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Delete an event (Organizer/Admin only). Fails if bookings already exist.
+    /// </summary>
     [HttpDelete("{id}")]
     [Authorize(Roles = "Admin,Organizer")]
     public async Task<IActionResult> DeleteEvent(Guid id)
@@ -78,11 +97,3 @@ public class EventsController : ControllerBase
         return NoContent();
     }
 }
-// В файле EventsController.cs
-public record CreateEventRequest(
-    string Title,
-    string Description,
-    DateTime StartDate,
-    DateTime EndDate,
-    string Location,
-    List<TicketTypeInput> TicketTypes);
