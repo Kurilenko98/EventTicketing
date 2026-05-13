@@ -59,14 +59,17 @@ namespace EventTicketing.Domain.Entities
             Status = BookingStatus.Cancelled;
         }
 
-        public void Expire()
+        public void Expire(DateTimeOffset now, HashSet<Guid> affectedEventIds)
+
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
+            if (now < ExpiresAt)
+                throw new InvalidOperationException("Booking has not yet expired.");
 
-            AddDomainEvent(new BookingExpiredEvent(Id,
-                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
             Status = BookingStatus.Expired;
+            var itemsInfo = Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList();
+            AddDomainEvent(new BookingExpiredEvent(Id, itemsInfo, affectedEventIds));
         }
 
         private void GenerateTickets()

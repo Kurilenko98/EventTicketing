@@ -5,6 +5,7 @@ using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using FluentAssertions;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -67,6 +68,39 @@ public class BackgroundJobTests : IntegrationTestBase
             tt!.Remaining.Should().Be(9);
             var booking = await db.Bookings.FindAsync(bookingId);
             booking!.Status.Should().Be(BookingStatus.Expired);
+        });
+
+    }
+    [Fact]
+    public async Task ExpiredBooking_GeneratesBookingExpiredEventInOutbox()
+    {
+        // Arrange: создаём истёкшую бронь
+        var ticketTypeId = await CreateEventAndTicketType(5);
+        var bookingId = await ExecuteDbContextAsync(async db =>
+        {
+            var tt = await db.TicketTypes.FindAsync(ticketTypeId);
+            tt!.TryReserve(1);
+            var booking = new BookingBuilder(TimeProvider)
+                .WithUserId(Guid.NewGuid())
+                .AddItem(ticketTypeId, 1)
+                .Build();
+            db.Bookings.Add(booking);
+            await db.SaveChangesAsync();
+            return booking.Id;
+        });
+
+        TimeProvider.SetUtcNow(TimeProvider.GetUtcNow().AddMinutes(15));
+
+        // Act
+        await ProcessExpiredBookingsAsync();
+        await ProcessOutboxMessagesAsync(); // чтобы событие обработалось
+
+        // Assert
+        await ExecuteDbContextAsync(async db =>
+        {
+            var outboxMsg = await db.OutboxMessages
+                .FirstOrDefaultAsync(m => m.Type == "BookingExpired");
+            outboxMsg.Should().NotBeNull();
         });
     }
 }

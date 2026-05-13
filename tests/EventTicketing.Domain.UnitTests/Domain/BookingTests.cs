@@ -116,10 +116,11 @@ public class BookingTests
         var booking = new Booking(Guid.NewGuid(), _timeProvider);
         booking.AddItem(ticketType.Id, 2);
 
-        _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
+        var now = _timeProvider.GetUtcNow().AddMinutes(15);
+        _timeProvider.SetUtcNow(now);
 
         // Act
-        booking.Expire();
+        booking.Expire(now, new HashSet<Guid>());
 
         // Assert
         Assert.Equal(BookingStatus.Expired, booking.Status);

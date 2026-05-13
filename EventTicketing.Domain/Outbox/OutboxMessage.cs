@@ -45,8 +45,12 @@ public class OutboxMessage
     {
         Status = OutboxStatus.Pending;
         ProcessingStartedAt = null;
-        LastErrorMessage = error;
+        Error = Truncate(error, 2000);
+        LastErrorMessage = Truncate(error, 2000);
         RetryCount++;
     }
+
+    private static string Truncate(string value, int maxLength)
+        => value.Length <= maxLength ? value : value[..maxLength];
 
 }
