@@ -2,51 +2,39 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Entities;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
-using NpgsqlTypes;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
 public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IEventSearchProvider _searchProvider;
 
-    public GetEventsQueryHandler(IApplicationDbContext context) => _context = context;
+    public GetEventsQueryHandler(IApplicationDbContext context, IEventSearchProvider searchProvider)
+    {
+        _context = context;
+        _searchProvider = searchProvider;
+    }
 
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
     {
-        var query = _context.Set<Event>().AsQueryable();
+        var query = _context.Query<Event>();
 
-        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
-        {
-            var term = request.SearchTerm.Trim();
-            query = query.Where(e =>
-                EF.Property<NpgsqlTsVector>(e, "SearchVector")
-                    .Matches(EF.Functions.PlainToTsQuery("english", term)));
-        }
+        query = _searchProvider.FilterByTerm(query, request.SearchTerm);
+        query = _searchProvider.FilterByLocation(query, request.Location);
 
         if (request.FromDate.HasValue)
             query = query.Where(e => e.StartDate >= request.FromDate.Value);
         if (request.ToDate.HasValue)
             query = query.Where(e => e.StartDate <= request.ToDate.Value);
-        if (!string.IsNullOrWhiteSpace(request.Location))
-        {
-            var location = request.Location;
-            query = query.Where(e => EF.Functions.ILike(e.Location, $"%{location}%"));
-        }
 
         query = query.OrderBy(e => e.StartDate);
 
         var projectedQuery = query.Select(e => new EventDto(
-            e.Id,
-            e.Title,
-            e.Description,
-            e.StartDate,
-            e.EndDate,
-            e.Location,
+            e.Id, e.Title, e.Description, e.StartDate, e.EndDate, e.Location,
             e.TicketTypes.Select(tt => new TicketTypeDto(tt.Id, tt.Name, tt.Price, tt.Remaining)).ToList()
         ));
 
-        return await PaginatedList<EventDto>.CreateAsync(projectedQuery, request.PageNumber, request.PageSize, cancellationToken);
+        return await _context.ToPaginatedListAsync(projectedQuery, request.PageNumber, request.PageSize, cancellationToken);
     }
 }

@@ -4,7 +4,6 @@ using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
