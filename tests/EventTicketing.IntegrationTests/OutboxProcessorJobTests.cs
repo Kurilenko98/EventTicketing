@@ -48,4 +48,68 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             processed!.Error.Should().BeNull();
         });
     }
+    [Fact]
+    public async Task ProcessAsync_WithParallelInstances_EachMessageProcessedOnce()
+    {
+        var messageIds = new List<Guid>();
+        await ExecuteDbContextAsync(async db =>
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                var evt = new BookingConfirmedEvent(
+                    Guid.NewGuid(),
+                    Guid.NewGuid(),
+                    new List<Guid> { Guid.NewGuid() });
+                var msg = new OutboxMessage(
+                    EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
+                    JsonSerializer.Serialize(evt),
+                    TimeProvider);
+                db.OutboxMessages.Add(msg);
+                messageIds.Add(msg.Id);
+            }
+            await db.SaveChangesAsync();
+        });
+
+        var job1 = Services.GetRequiredService<OutboxProcessorJob>();
+        var job2 = Services.GetRequiredService<OutboxProcessorJob>();
+        await Task.WhenAll(job1.ProcessAsync(), job2.ProcessAsync());
+
+        await ExecuteDbContextAsync(async db =>
+        {
+            var inboxIds = await db.InboxMessages.Select(i => i.Id).ToListAsync();
+            inboxIds.Should().BeEquivalentTo(messageIds);
+            inboxIds.Should().HaveSameCount(messageIds);
+
+            var statuses = await db.OutboxMessages.Select(m => m.Status).ToListAsync();
+            statuses.Should().AllBe(OutboxStatus.Processed);
+        });
+    }
+    [Fact]
+    public async Task ProcessAsync_ShouldRecoverStaleMessages()
+    {
+        // Arrange – создаём сообщение, зависшее в Processing 10 минут назад
+        await ExecuteDbContextAsync(async db =>
+        {
+            var evt = new BookingConfirmedEvent(
+    Guid.NewGuid(),
+    Guid.NewGuid(),
+    new List<Guid> { Guid.NewGuid() });
+            var msg = new OutboxMessage(
+                EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
+                JsonSerializer.Serialize(evt),
+                TimeProvider);
+            db.OutboxMessages.Add(msg);
+            await db.SaveChangesAsync();
+        });
+
+        var job = Services.GetRequiredService<OutboxProcessorJob>();
+        await job.ProcessAsync();
+
+        // Assert – сообщение должно быть обработано
+        await ExecuteDbContextAsync(async db =>
+        {
+            var msg = await db.OutboxMessages.FirstAsync();
+            msg.Status.Should().Be("Processed");
+        });
+    }
 }

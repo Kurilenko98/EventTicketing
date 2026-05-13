@@ -11,6 +11,10 @@ public class OutboxMessage
     public string? LastErrorMessage { get; private set; } = null!;
     public int RetryCount { get; private set; }
 
+    // Новые поля
+    public string Status { get; private set; } = OutboxStatus.Pending;
+    public DateTimeOffset? ProcessingStartedAt { get; private set; }
+
     public OutboxMessage(string type, string data, TimeProvider timeProvider)
     {
         Id = Guid.NewGuid();
@@ -18,21 +22,31 @@ public class OutboxMessage
         Data = data;
         CreatedAt = timeProvider.GetUtcNow();
         RetryCount = 0;
+        Status = OutboxStatus.Pending;
+
     }
 
     private OutboxMessage() { }
 
+    public void MarkAsProcessing(TimeProvider timeProvider)
+    {
+        Status = OutboxStatus.Processing;
+        ProcessingStartedAt = timeProvider.GetUtcNow();
+    }
+
     public void MarkAsProcessed(TimeProvider timeProvider)
     {
         ProcessedAt = timeProvider.GetUtcNow();
-        Error = null;
+        Status = OutboxStatus.Processed;
         LastErrorMessage = null;
     }
 
     public void MarkAsFailed(string error)
     {
-        Error = error;
+        Status = OutboxStatus.Pending;
+        ProcessingStartedAt = null;
         LastErrorMessage = error;
         RetryCount++;
     }
+
 }
