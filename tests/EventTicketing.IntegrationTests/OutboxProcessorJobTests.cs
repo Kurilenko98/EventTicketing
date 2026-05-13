@@ -76,7 +76,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
 
         await ExecuteDbContextAsync(async db =>
         {
-            var inboxIds = await db.InboxMessages.Select(i => i.Id).ToListAsync();
+            var inboxIds = await db.InboxMessages.Select(i => i.MessageId).ToListAsync();
             inboxIds.Should().BeEquivalentTo(messageIds);
             inboxIds.Should().HaveSameCount(messageIds);
 

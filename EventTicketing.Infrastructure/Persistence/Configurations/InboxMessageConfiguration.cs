@@ -8,8 +8,8 @@ public class InboxMessageConfiguration : IEntityTypeConfiguration<InboxMessage>
 {
     public void Configure(EntityTypeBuilder<InboxMessage> builder)
     {
-        builder.HasKey(m => m.Id);
-        builder.Property(m => m.MessageType).IsRequired().HasMaxLength(500);
+        builder.HasKey(m => new { m.MessageId, m.HandlerType });
+        builder.Property(m => m.HandlerType).IsRequired().HasMaxLength(500);
         builder.Property(m => m.ProcessedAt).IsRequired();
     }
 }

@@ -1,10 +1,11 @@
-﻿using System.Data;
-using EventTicketing.Domain.Outbox;
+﻿using EventTicketing.Domain.Outbox;
+using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
@@ -28,17 +29,17 @@ public class OutboxProcessorJob
 
     public async Task ProcessAsync(CancellationToken ct = default)
     {
-        // 1. Восстановление зависших сообщений
-        await RecoverStaleMessagesAsync(ct);
-
-        // 2. Атомарный захват батча
-        var claimed = await ClaimBatchAsync(ct);
-        if (claimed.Count == 0) return;
-
-        // 3. Обработка каждого сообщения
-        foreach (var dto in claimed)
+        while (!ct.IsCancellationRequested)
         {
-            await ProcessSingleMessageAsync(dto, ct);
+            await RecoverStaleMessagesAsync(ct);
+
+            var claimed = await ClaimBatchAsync(ct);
+            if (claimed.Count == 0) break;
+
+            foreach (var dto in claimed)
+            {
+                await ProcessSingleMessageAsync(dto, ct);
+            }
         }
     }
 
@@ -84,33 +85,16 @@ public class OutboxProcessorJob
     {
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var inboxPublisher = scope.ServiceProvider.GetRequiredService<InboxAwarePublisher>();
 
-        var message = await context.OutboxMessages
-            .FirstOrDefaultAsync(m => m.Id == dto.Id, ct);
-
+        var message = await context.OutboxMessages.FirstOrDefaultAsync(m => m.Id == dto.Id, ct);
         if (message is null) return;
 
-        // Проверка Inbox (до перехода на составной ключ в Task 2.3 — текущая логика)
-        bool alreadyProcessed = await context.InboxMessages
-            .AnyAsync(m => m.Id == message.Id, ct);
-
-        if (alreadyProcessed)
-        {
-            message.MarkAsProcessed(_timeProvider);
-            await context.SaveChangesAsync(ct);
-            return;
-        }
-
-        await using var tx = await context.Database
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-
+        await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
             var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
-            await mediator.Publish(domainEvent, ct);
-
-            context.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
+            await inboxPublisher.PublishAsync(message.Id, domainEvent, ct);
 
             message.MarkAsProcessed(_timeProvider);
             await context.SaveChangesAsync(ct);
@@ -123,10 +107,61 @@ public class OutboxProcessorJob
             await tx.RollbackAsync(ct);
             _logger.LogError(ex, "Outbox message {Id} failed", message.Id);
 
-            // Запись ошибки в отдельном scope (чистый контекст)
+            // Сохраняем ошибку в отдельном scope
             await SaveFailureAsync(dto.Id, ex.ToString(), ct);
         }
     }
+    //private async Task ProcessSingleMessageAsync(OutboxMessageDto dto, CancellationToken ct)
+    //{
+    //    using var scope = _scopeFactory.CreateScope();
+    //    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    //    var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+    //    var message = await context.OutboxMessages
+    //        .FirstOrDefaultAsync(m => m.Id == dto.Id, ct);
+
+    //    if (message is null) return;
+
+    //    // Проверка Inbox (до перехода на составной ключ в Task 2.3 — текущая логика)
+    //    bool alreadyProcessed = await context.InboxMessages
+    //        .AnyAsync(m => m.MessageId == message.Id, ct);
+
+    //    if (alreadyProcessed)
+    //    {
+    //        message.MarkAsProcessed(_timeProvider);
+    //        await context.SaveChangesAsync(ct);
+    //        return;
+    //    }
+
+    //    await using var tx = await context.Database
+    //        .BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+
+    //    try
+    //    {
+    //        //var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
+    //        //await mediator.Publish(domainEvent, ct);
+
+    //        //context.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
+
+    //        //message.MarkAsProcessed(_timeProvider);
+    //        //await context.SaveChangesAsync(ct);
+    //        //await tx.CommitAsync(ct);
+
+    //        //_logger.LogInformation("Outbox message {Id} processed", message.Id);
+    //        var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
+    //        var inboxPublisher = scope.ServiceProvider.GetRequiredService<InboxAwarePublisher>();
+    //        await inboxPublisher.PublishAsync(message.Id, domainEvent, ct);
+
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        await tx.RollbackAsync(ct);
+    //        _logger.LogError(ex, "Outbox message {Id} failed", message.Id);
+
+    //        // Запись ошибки в отдельном scope (чистый контекст)
+    //        await SaveFailureAsync(dto.Id, ex.ToString(), ct);
+    //    }
+    //}
 
     private async Task SaveFailureAsync(Guid messageId, string error, CancellationToken ct)
     {

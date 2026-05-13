@@ -1,9 +1,12 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Events;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
+using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.IntegrationTests.TestServices;
 using EventTicketing.Presentation;
+using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -96,6 +99,8 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             {
                 services.Remove(descriptor);
             }
+
+            services.AddTransient<INotificationHandler<BookingConfirmedEvent>, TestBookingConfirmedEventHandler>();
 
             services.AddScoped<OutboxProcessorJob>();
 

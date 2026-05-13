@@ -7,7 +7,9 @@ using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Identity;
+using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Infrastructure.Search;
 using EventTicketing.Infrastructure.Services;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -89,6 +91,9 @@ namespace EventTicketing.Infrastructure
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
             services.AddTransient<ICacheTagProvider<GetEventsQuery>, GetEventsCacheTagProvider>();
+
+            services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
+            services.AddScoped<InboxAwarePublisher>();
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
 
