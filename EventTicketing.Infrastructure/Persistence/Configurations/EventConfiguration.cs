@@ -21,16 +21,15 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
               .HasForeignKey(tt => tt.EventId)
               .OnDelete(DeleteBehavior.Cascade);
 
-        // Полнотекстовый поиск через теневое свойство и вычисляемый столбец
         builder.Property<NpgsqlTsVector>("SearchVector")
-            .HasColumnName("SearchVector")
-            .HasComputedColumnSql(
-                @"to_tsvector('english', coalesce(""Title"", '') || ' ' || coalesce(""Description"", ''))",
-                stored: true)
-            .ValueGeneratedOnAddOrUpdate();
+              .HasColumnName("SearchVector")
+              .HasComputedColumnSql(
+                  @"to_tsvector('english', coalesce(""Title"", '') || ' ' || coalesce(""Description"", ''))",
+                  stored: true)
+              .ValueGeneratedOnAddOrUpdate();
 
         builder.HasIndex("SearchVector")
-            .HasMethod("GIN")
-            .HasDatabaseName("IX_Events_SearchVector");
+              .HasMethod("GIN")
+              .HasDatabaseName("IX_Events_SearchVector");
     }
 }

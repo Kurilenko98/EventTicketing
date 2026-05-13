@@ -1,10 +1,12 @@
-﻿using EventTicketing.Application.Common.Idempotency;
+﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
+using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Services;
 using MediatR;
@@ -15,7 +17,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using EventTicketing.Infrastructure.Identity;
 using StackExchange.Redis;
 using System.Reflection;
 using System.Text;
@@ -77,15 +78,6 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<ICacheService, RedisCacheService>();
             services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
-            // 1. ScopedRetryBehavior — самый внешний, управляет повторами
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-
-            // 2. TransactionBehavior — внутри повтора, каждая попытка в новой транзакции
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
-
-            // 3. IdempotentCommandBehavior — внутри транзакции
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
-
             services.AddScoped<IIdempotencyService, IdempotencyService>();
 
 
@@ -99,6 +91,14 @@ namespace EventTicketing.Infrastructure
             services.AddTransient<ICacheTagProvider<GetEventsQuery>, GetEventsCacheTagProvider>();
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
+
+            // Behaviors – строгий порядок от внешнего к внутреннему
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
             return services;
         }
