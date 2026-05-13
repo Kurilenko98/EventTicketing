@@ -1,4 +1,4 @@
-﻿using EventTicketing.Domain.Identity;
+﻿using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Auth;
 using FluentAssertions;
 using Microsoft.Extensions.Options;

@@ -1,12 +1,12 @@
 ﻿using EventTicketing.Application.Models.Auth;
 using EventTicketing.Domain.Constants;
-using EventTicketing.Domain.Identity;
+using EventTicketing.Infrastructure.Identity;
 using FluentValidation;
 using FluentValidation.Results;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
 
-namespace EventTicketing.Application.Features.Auth.Commands;
+namespace EventTicketing.Infrastructure.Auth.Handlers;
 
 public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
 {

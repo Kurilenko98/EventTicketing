@@ -1,6 +1,6 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Constants;
-using EventTicketing.Domain.Identity;
+using EventTicketing.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;

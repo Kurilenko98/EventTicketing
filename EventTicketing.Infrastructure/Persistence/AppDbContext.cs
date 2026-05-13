@@ -1,8 +1,9 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Identity;
 using EventTicketing.Domain.Outbox;
+using EventTicketing.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -32,12 +33,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
     // IApplicationDbContext — явная реализация
-    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
+    //IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>().AsQueryable();
     void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
     void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
     void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
-    IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
-        base.Set<T>().FromSqlRaw(sql, parameters);
+    //IQueryable<T> IApplicationDbContext.FromSqlRaw<T>(string sql, params object[] parameters) =>
+    //    base.Set<T>().FromSqlRaw(sql, parameters);
 
     public async Task<ITransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
@@ -249,5 +250,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         return await Database.ExecuteSqlInterpolatedAsync(sql, cancellationToken);
     }
 
+    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>(); // без AsNoTracking
+    IQueryable<T> IApplicationDbContext.Query<T>() => base.Set<T>().AsNoTracking();
 
+    async Task<T?> IApplicationDbContext.FirstOrDefaultAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
+        => await query.FirstOrDefaultAsync(ct);
+
+    async Task<List<T>> IApplicationDbContext.ToListAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
+        => await query.ToListAsync(ct);
+
+    async Task<PaginatedList<T>> IApplicationDbContext.ToPaginatedListAsync<T>(IQueryable<T> query, int pageNumber, int pageSize, CancellationToken ct) where T : class
+    {
+        var count = await query.CountAsync(ct);
+        var items = await query.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return new PaginatedList<T>(items, count, pageNumber, pageSize);
+    }
 }

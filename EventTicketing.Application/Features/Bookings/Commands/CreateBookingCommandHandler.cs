@@ -34,7 +34,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
         var ticketType = await _context.Set<TicketType>()
-            .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
+    .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
 
         if (ticketType == null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);

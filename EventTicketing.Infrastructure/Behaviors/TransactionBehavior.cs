@@ -1,16 +1,17 @@
-﻿using System.Data;
-using EventTicketing.Application.Common.Behaviors;
+﻿using EventTicketing.Application.Common.Behaviors;
 using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Infrastructure.Persistence;
 using MediatR;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
 public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ITransactionalCommand
 {
-    private readonly IApplicationDbContext _dbContext;
+    private readonly AppDbContext _dbContext;
 
-    public TransactionBehavior(IApplicationDbContext dbContext)
+    public TransactionBehavior(AppDbContext dbContext)
     {
         _dbContext = dbContext;
     }

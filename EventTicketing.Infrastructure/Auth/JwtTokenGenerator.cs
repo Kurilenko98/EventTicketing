@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
-using EventTicketing.Domain.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -20,7 +19,7 @@ namespace EventTicketing.Infrastructure.Auth
             _timeProvider = timeProvider;
         }
 
-        public string GenerateToken(ApplicationUser user, IList<string> roles)
+        public string GenerateToken(IApplicationUser user, IList<string> roles)
         {
 
             if (string.IsNullOrWhiteSpace(user.Email))

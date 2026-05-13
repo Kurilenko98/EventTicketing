@@ -1,10 +1,11 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Models.Auth;
-using EventTicketing.Domain.Identity;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
+using EventTicketing.Infrastructure.Identity;
 
-namespace EventTicketing.Application.Features.Auth.Commands;
+
+namespace EventTicketing.Infrastructure.Auth.Handlers;
 
 public class LoginCommandHandler : IRequestHandler<LoginCommand, string>
 {

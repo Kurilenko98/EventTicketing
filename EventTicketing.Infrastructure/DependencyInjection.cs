@@ -1,7 +1,6 @@
 ﻿using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Features.Events.Queries;
-using EventTicketing.Domain.Identity;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
@@ -16,7 +15,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using EventTicketing.Infrastructure.Identity;
 using StackExchange.Redis;
+using System.Reflection;
 using System.Text;
 
 namespace EventTicketing.Infrastructure
@@ -96,6 +97,8 @@ namespace EventTicketing.Infrastructure
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
             services.AddTransient<ICacheTagProvider<GetEventsQuery>, GetEventsCacheTagProvider>();
+
+            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
 
             return services;
         }
