@@ -6,6 +6,7 @@ using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.Presentation.Controllers;
+using EventTicketing.Presentation.Models.Requests;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
@@ -190,5 +191,41 @@ public class CachingTests : IntegrationTestBase
             tt!.Quantity.Should().Be(15);
             tt!.Remaining.Should().Be(13);
         });
+    }
+    [Fact]
+    public async Task CreateEvent_ShouldAcceptAndReturnDateTimeOffset()
+    {
+        // Arrange
+        var organizerId = Guid.NewGuid();
+        var startDate = DateTimeOffset.UtcNow.AddDays(10);
+        var endDate = startDate.AddDays(1);
+        var request = new CreateEventRequest(
+            "DateTimeOffset Event",
+            "Testing DateTimeOffset",
+            startDate,
+            endDate,
+            "Test Location",
+            new List<TicketTypeInput>
+            {
+            new TicketTypeInput("Standard", 100, 50)
+            });
+
+        // Act
+        var response = await Client.PostWithIdempotencyAsync(
+            "/api/events",
+            JsonContent.Create(request),
+            userId: organizerId.ToString(),
+            roles: Roles.Organizer);
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var eventId = await response.Content.ReadFromJsonAsync<Guid>();
+        eventId.Should().NotBeEmpty();
+
+        var getResponse = await Client.GetAsync($"/api/events/{eventId}");
+        getResponse.EnsureSuccessStatusCode();
+        var eventDto = await getResponse.Content.ReadFromJsonAsync<EventDetailDto>();
+        eventDto!.StartDate.Should().BeCloseTo(startDate, TimeSpan.FromMilliseconds(1));
+        eventDto.EndDate.Should().BeCloseTo(endDate, TimeSpan.FromMilliseconds(1));
     }
 }

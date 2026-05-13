@@ -8,7 +8,7 @@ namespace EventTicketing.Presentation.Models.Requests;
 public record CreateEventRequest(
     string Title,
     string Description,
-    DateTime StartDate,
-    DateTime EndDate,
+    DateTimeOffset StartDate,
+    DateTimeOffset EndDate,
     string Location,
     List<TicketTypeInput> TicketTypes);

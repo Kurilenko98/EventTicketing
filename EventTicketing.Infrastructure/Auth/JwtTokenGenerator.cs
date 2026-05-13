@@ -12,10 +12,12 @@ namespace EventTicketing.Infrastructure.Auth
     public class JwtTokenGenerator : IJwtTokenGenerator
     {
         private readonly JwtSettings _jwtSettings;
+        private readonly TimeProvider _timeProvider;
 
-        public JwtTokenGenerator(IOptions<JwtSettings> jwtSettings)
+        public JwtTokenGenerator(IOptions<JwtSettings> jwtSettings, TimeProvider timeProvider)
         {
             _jwtSettings = jwtSettings.Value;
+            _timeProvider = timeProvider;
         }
 
         public string GenerateToken(ApplicationUser user, IList<string> roles)
@@ -35,13 +37,13 @@ namespace EventTicketing.Infrastructure.Auth
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Key));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+            var now = _timeProvider.GetUtcNow().UtcDateTime;
             var token = new JwtSecurityToken(
                 issuer: _jwtSettings.Issuer,
                 audience: _jwtSettings.Audience,
                 claims: claims,
-                expires: DateTime.UtcNow.AddMinutes(_jwtSettings.ExpireMinutes),
+                expires: now.AddMinutes(_jwtSettings.ExpireMinutes),
                 signingCredentials: creds);
-
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }

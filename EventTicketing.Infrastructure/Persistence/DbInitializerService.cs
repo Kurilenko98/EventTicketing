@@ -103,7 +103,7 @@ public class DbInitializerService : IDbInitializer
                 UserName = adminEmail,
                 Email = adminEmail,
                 FullName = "Administrator",
-                CreatedAt = _timeProvider.GetUtcNow().UtcDateTime  // <-- замена
+                CreatedAt = _timeProvider.GetUtcNow() 
             };
 
             var result = await _userManager.CreateAsync(adminUser, "Admin123!");

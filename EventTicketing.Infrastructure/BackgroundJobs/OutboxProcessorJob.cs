@@ -110,8 +110,7 @@ public class OutboxProcessorJob
             var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
             await mediator.Publish(domainEvent, ct);
 
-            context.InboxMessages.Add(new InboxMessage(
-                message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
+            context.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
 
             message.MarkAsProcessed(_timeProvider);
             await context.SaveChangesAsync(ct);

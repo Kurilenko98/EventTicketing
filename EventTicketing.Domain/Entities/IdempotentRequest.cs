@@ -5,9 +5,9 @@ public class IdempotentRequest
     public Guid Id { get; private set; } = Guid.NewGuid();
     public string Key { get; private set; } = null!;
     public string ResponseJson { get; private set; } = null!;
-    public DateTime OccurredAt { get; private set; }
+    public DateTimeOffset OccurredAt { get; private set; }
 
-    public IdempotentRequest(string key, string responseJson, DateTime occurredAt)
+    public IdempotentRequest(string key, string responseJson, DateTimeOffset occurredAt)
     {
         Key = key;
         ResponseJson = responseJson;

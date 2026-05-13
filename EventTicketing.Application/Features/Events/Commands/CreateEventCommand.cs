@@ -7,8 +7,8 @@ public record CreateEventCommand(
     Guid OrganizerId,
     string Title,
     string Description,
-    DateTime StartDate,
-    DateTime EndDate,
+    DateTimeOffset StartDate,
+    DateTimeOffset EndDate,
     string Location,
     List<TicketTypeInput> TicketTypes) : IRequest<Guid>;
 
