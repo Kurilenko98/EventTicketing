@@ -17,7 +17,7 @@ public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, Event
 
     public async Task<EventDetailDto> Handle(GetEventByIdQuery request, CancellationToken cancellationToken)
     {
-        var eventDto = await _context.Set<Event>()
+        var eventDto = await _context.Query<Event>()
             .Where(e => e.Id == request.Id)
             .Select(e => new EventDetailDto(
                 e.Id,

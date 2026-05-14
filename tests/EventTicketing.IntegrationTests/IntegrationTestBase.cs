@@ -13,16 +13,33 @@ public class IntegrationTestCollection : ICollectionFixture<CustomWebApplication
 [Collection(nameof(IntegrationTestCollection))]
 public abstract class IntegrationTestBase : IAsyncLifetime
 {
+    private readonly IServiceScope _scope;
     protected readonly CustomWebApplicationFactory Factory;
     protected readonly HttpClient Client;
-    protected readonly IServiceProvider Services;
+    protected IServiceProvider Services => _scope.ServiceProvider;
     protected FakeTimeProvider TimeProvider => Factory.TimeProvider;
 
     protected IntegrationTestBase(CustomWebApplicationFactory factory)
     {
         Factory = factory;
+        _scope = factory.Services.CreateScope();
         Client = factory.HttpClient;
-        Services = factory.Services.CreateScope().ServiceProvider;
+    }
+
+    public virtual async Task InitializeAsync()
+    {
+        await Factory.ResetDatabaseAsync();
+
+        // Повторно создаём роли после очистки базы
+        using var scope = Factory.Services.CreateScope();
+        var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+        await initializer.SeedRolesAsync();
+    }
+
+    public virtual async Task DisposeAsync()
+    {
+        _scope.Dispose();
+        await Task.CompletedTask;
     }
 
     protected async Task ExecuteDbContextAsync(Func<AppDbContext, Task> action)
@@ -39,15 +56,15 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return await action(dbContext);
     }
 
-    public virtual async Task InitializeAsync()
-    {
-        await Factory.ResetDatabaseAsync();
+    //public virtual async Task InitializeAsync()
+    //{
+    //    await Factory.ResetDatabaseAsync();
 
-        // После очистки БД восстанавливаем роли, необходимые для тестов
-        using var scope = Factory.Services.CreateScope();
-        var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-        await initializer.SeedRolesAsync();
-    }
+    //    // После очистки БД восстанавливаем роли, необходимые для тестов
+    //    using var scope = Factory.Services.CreateScope();
+    //    var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+    //    await initializer.SeedRolesAsync();
+    //}
 
     protected async Task ProcessOutboxMessagesAsync()
     {
@@ -63,5 +80,5 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         await expiryService.ProcessExpiredBookingsAsync(CancellationToken.None);
     }
 
-    public virtual Task DisposeAsync() => Task.CompletedTask;
+    //public virtual Task DisposeAsync() => Task.CompletedTask;
 }

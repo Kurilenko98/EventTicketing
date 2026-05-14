@@ -17,7 +17,7 @@ public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, B
 
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken cancellationToken)
     {
-        var booking = await _context.Set<Booking>()
+        var booking = await _context.Query<Booking>()
             .Include(b => b.Items)
                 .ThenInclude(i => i.TicketType)
             .Include(b => b.Tickets)

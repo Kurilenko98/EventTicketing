@@ -16,7 +16,7 @@ namespace EventTicketing.Application.Features.Bookings.Queries
 
         public async Task<List<BookingSummaryDto>> Handle(GetUserBookingsQuery request, CancellationToken cancellationToken)
         {
-            var bookings = await _context.Set<Booking>()
+            var bookings = await _context.Query<Booking>()
                 .Where(b => b.UserId == request.UserId)
                 .Include(b => b.Items)
                     .ThenInclude(i => i.TicketType)

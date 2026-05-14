@@ -8,7 +8,6 @@ public class OutboxMessage
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
     public string? Error { get; private set; } = null!;
-    public string? LastErrorMessage { get; private set; } = null!;
     public int RetryCount { get; private set; }
 
     // Новые поля
@@ -38,7 +37,6 @@ public class OutboxMessage
     {
         ProcessedAt = timeProvider.GetUtcNow();
         Status = OutboxStatus.Processed;
-        LastErrorMessage = null;
     }
 
     public void MarkAsFailed(string error)
@@ -46,7 +44,6 @@ public class OutboxMessage
         Status = OutboxStatus.Pending;
         ProcessingStartedAt = null;
         Error = Truncate(error, 2000);
-        LastErrorMessage = Truncate(error, 2000);
         RetryCount++;
     }
 
