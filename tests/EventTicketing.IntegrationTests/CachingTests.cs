@@ -68,6 +68,9 @@ public class CachingTests : IntegrationTestBase
             userId: organizerId.ToString(),
             roles: Roles.Organizer);
 
+        updateResponse.EnsureSuccessStatusCode();
+
+
         if (!updateResponse.IsSuccessStatusCode)
         {
             var errorContent = await updateResponse.Content.ReadAsStringAsync();

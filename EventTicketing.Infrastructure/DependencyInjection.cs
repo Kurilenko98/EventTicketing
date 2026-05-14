@@ -90,8 +90,6 @@ namespace EventTicketing.Infrastructure
 
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
-            services.AddTransient<ICacheTagProvider<GetEventsQuery>, GetEventsCacheTagProvider>();
-
             services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
             services.AddScoped<InboxAwarePublisher>();
 

@@ -66,4 +66,9 @@ public class RedisCacheService : ICacheService
             return redis.call('del', KEYS[1])";
         await Database.ScriptEvaluateAsync(luaScript, new RedisKey[] { fullTag });
     }
+    public async Task<long> IncrementAsync(string key, CancellationToken ct = default)
+    {
+        var fullKey = _instanceName + key;
+        return await Database.StringIncrementAsync(fullKey);
+    }
 }

@@ -11,4 +11,5 @@ public interface ICacheService
     Task RemoveAsync(string key, CancellationToken cancellationToken = default);
     Task AddToTagSetAsync(string tag, string cacheKey, CancellationToken cancellationToken = default);
     Task InvalidateTagAsync(string tag, CancellationToken cancellationToken = default);
+    Task<long> IncrementAsync(string key, CancellationToken cancellationToken = default);
 }
