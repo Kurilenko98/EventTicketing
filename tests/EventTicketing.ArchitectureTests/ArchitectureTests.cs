@@ -1,0 +1,128 @@
+﻿using System;
+using System.Linq;
+using NetArchTest.Rules;
+using Xunit;
+
+namespace EventTicketing.ArchitectureTests;
+
+public class ArchitectureTests
+{
+    private const string DomainNamespace = "EventTicketing.Domain";
+    private const string ApplicationNamespace = "EventTicketing.Application";
+    private const string InfrastructureNamespace = "EventTicketing.Infrastructure";
+
+    [Fact]
+    public void Domain_Should_Not_Reference_Any_Infrastructure_Or_Application()
+    {
+        var result = Types.InAssembly(typeof(Domain.Entities.Event).Assembly)
+            .That()
+            .ResideInNamespace(DomainNamespace)
+            .ShouldNot()
+            .HaveDependencyOn(ApplicationNamespace)
+            .And()
+            .HaveDependencyOn(InfrastructureNamespace)
+            .GetResult();
+
+        AssertResult(result, "Ядро домена (Domain) не должно иметь зависимостей от слоев Application или Infrastructure.");
+    }
+
+    [Fact]
+    public void Domain_Should_Not_Reference_EntityFrameworkCore()
+    {
+        var result = Types.InAssembly(typeof(Domain.Entities.Event).Assembly)
+            .ShouldNot()
+            .HaveDependencyOn("Microsoft.EntityFrameworkCore")
+            .GetResult();
+
+        AssertResult(result, "Доменный слой не должен зависеть от ORM (EntityFrameworkCore).");
+    }
+
+    [Fact]
+    public void Domain_Should_Not_Reference_AspNetCore_Identity()
+    {
+        var result = Types.InAssembly(typeof(Domain.Entities.Event).Assembly)
+            .ShouldNot()
+            .HaveDependencyOn("Microsoft.AspNetCore.Identity")
+            .GetResult();
+
+        AssertResult(result, "Доменный слой не должен зависеть от инфраструктуры аутентификации (AspNetCore.Identity).");
+    }
+
+    [Fact]
+    public void Application_Should_Not_Reference_Infrastructure()
+    {
+        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+            .That()
+            .ResideInNamespace(ApplicationNamespace)
+            .ShouldNot()
+            .HaveDependencyOn(InfrastructureNamespace)
+            .GetResult();
+
+        AssertResult(result, "Слой бизнес-логики (Application) не должен зависеть от реализации (Infrastructure).");
+    }
+
+    [Fact]
+    public void Application_Should_Not_Reference_Npgsql()
+    {
+        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+            .ShouldNot()
+            .HaveDependencyOn("Npgsql")
+            .GetResult();
+
+        AssertResult(result, "Слой Application не должен напрямую использовать драйвер базы данных Npgsql.");
+    }
+
+    [Fact]
+    public void Handlers_Should_Be_Named_Handler()
+    {
+        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+            .That()
+            .ImplementInterface(typeof(MediatR.IRequestHandler<,>))
+            .Should()
+            .HaveNameEndingWith("Handler")
+            .GetResult();
+
+        AssertResult(result, "Все обработчики запросов MediatR обязаны иметь суффикс 'Handler' в названии.");
+    }
+
+    [Fact]
+    public void Validators_Should_Be_Named_Validator()
+    {
+        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+            .That()
+            .ImplementInterface(typeof(FluentValidation.IValidator<>))
+            .Should()
+            .HaveNameEndingWith("Validator")
+            .GetResult();
+
+        AssertResult(result, "Все валидаторы FluentValidation обязаны иметь суффикс 'Validator' в названии.");
+    }
+
+    [Fact]
+    public void Controllers_Should_Be_Named_Controller()
+    {
+        var result = Types.InAssembly(typeof(Presentation.Controllers.EventsController).Assembly)
+            .That()
+            .Inherit(typeof(Microsoft.AspNetCore.Mvc.ControllerBase))
+            .Should()
+            .HaveNameEndingWith("Controller")
+            .GetResult();
+
+        AssertResult(result, "Все API-контроллеры обязаны наследоваться от ControllerBase и иметь суффикс 'Controller'.");
+    }
+
+    /// <summary>
+    /// Helper method for generating diagnostic messages when tests fail.
+    /// </summary>
+    private static void AssertResult(TestResult result, string errorMessagePrefix)
+    {
+        if (!result.IsSuccessful)
+        {
+            var failingTypes = result.FailingTypeNames != null
+                ? string.Join(", ", result.FailingTypeNames)
+                : "Нет данных о типах";
+
+            Assert.True(result.IsSuccessful, $"{errorMessagePrefix} Нарушившие типы: [{failingTypes}]");
+        }
+    }
+}

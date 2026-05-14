@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/tests/">
     <Project Path="tests/EventTicketing.Application.UnitTests/EventTicketing.Application.UnitTests.csproj" />
+    <Project Path="tests/EventTicketing.ArchitectureTests/EventTicketing.ArchitectureTests.csproj" />
     <Project Path="tests/EventTicketing.Domain.UnitTests/EventTicketing.Domain.UnitTests.csproj" />
     <Project Path="tests/EventTicketing.Infrastructure.UnitTests/EventTicketing.Infrastructure.UnitTests.csproj" Id="365268f9-1a57-4a8f-8263-c60824efc9c5" />
     <Project Path="tests/EventTicketing.IntegrationTests/EventTicketing.IntegrationTests.csproj" />
