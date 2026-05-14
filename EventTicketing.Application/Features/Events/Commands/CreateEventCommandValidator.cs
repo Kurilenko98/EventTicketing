@@ -19,5 +19,6 @@ public class CreateEventCommandValidator : AbstractValidator<CreateEventCommand>
             ticketType.RuleFor(t => t.Price).GreaterThan(0);
             ticketType.RuleFor(t => t.Quantity).GreaterThan(0);
         });
+        RuleFor(x => x.OrganizerId).NotEmpty().WithMessage("OrganizerId is required.");
     }
 }

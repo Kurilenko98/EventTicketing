@@ -1,8 +1,9 @@
-﻿using EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Common;
+using EventTicketing.Domain.Enums;
 
 namespace EventTicketing.Domain.Entities
 {
-    public class Ticket
+    public class Ticket : BaseEntity
     {
         public Guid Id { get; private set; }
         public string TicketNumber { get; private set; } = null!;

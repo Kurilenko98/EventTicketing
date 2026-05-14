@@ -89,7 +89,7 @@ namespace EventTicketing.Domain.Entities
         }
     }
 
-    public class BookingItem
+    public class BookingItem : BaseEntity
     {
         public Guid Id { get; private set; }
         public Guid BookingId { get; private set; }

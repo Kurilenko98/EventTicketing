@@ -17,9 +17,6 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
 
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
-        if (request.OrganizerId == Guid.Empty)
-            throw new ArgumentException("OrganizerId is required.");
-
         var ev = new Event(request.Title, request.Description, request.StartDate, request.EndDate,
                            request.Location, request.OrganizerId, _timeProvider.GetUtcNow().UtcDateTime);
         foreach (var ttInput in request.TicketTypes)

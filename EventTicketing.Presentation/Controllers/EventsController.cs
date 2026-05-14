@@ -57,9 +57,6 @@ public class EventsController : ControllerBase
     public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventRequest request)
     {
         var userId = _currentUserService.GetRequiredUserId();
-        if (userId == Guid.Empty)
-            return Unauthorized("User not authenticated.");
-
         var command = new CreateEventCommand(
             userId,
             request.Title,
