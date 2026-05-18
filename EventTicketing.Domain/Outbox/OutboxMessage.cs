@@ -14,28 +14,26 @@ public class OutboxMessage
     public string Status { get; private set; } = OutboxStatus.Pending;
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
-    public OutboxMessage(string type, string data, TimeProvider timeProvider)
+    public OutboxMessage(string type, string data, DateTimeOffset createdAt)
     {
         Id = Guid.NewGuid();
         Type = type;
         Data = data;
-        CreatedAt = timeProvider.GetUtcNow();
-        RetryCount = 0;
+        CreatedAt = createdAt;
         Status = OutboxStatus.Pending;
-
     }
 
     private OutboxMessage() { }
 
-    public void MarkAsProcessing(TimeProvider timeProvider)
+    public void MarkAsProcessing(DateTimeOffset now)
     {
         Status = OutboxStatus.Processing;
-        ProcessingStartedAt = timeProvider.GetUtcNow();
+        ProcessingStartedAt = now;
     }
 
-    public void MarkAsProcessed(TimeProvider timeProvider)
+    public void MarkAsProcessed(DateTimeOffset now)
     {
-        ProcessedAt = timeProvider.GetUtcNow();
+        ProcessedAt = now;
         Status = OutboxStatus.Processed;
     }
 

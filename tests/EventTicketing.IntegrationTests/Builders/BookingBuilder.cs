@@ -6,13 +6,14 @@ namespace EventTicketing.IntegrationTests.Builders;
 public class BookingBuilder
 {
     private Guid _userId = Guid.NewGuid();
-    private readonly FakeTimeProvider _timeProvider;
+    private DateTimeOffset _createdAt;
     private readonly List<(Guid TicketTypeId, int Quantity)> _items = new();
 
-    public BookingBuilder(FakeTimeProvider timeProvider)
+    public BookingBuilder(DateTimeOffset createdAt)
     {
-        _timeProvider = timeProvider;
+        _createdAt = createdAt;
     }
+
 
     public BookingBuilder WithUserId(Guid userId) { _userId = userId; return this; }
     public BookingBuilder AddItem(Guid ticketTypeId, int quantity)
@@ -23,7 +24,7 @@ public class BookingBuilder
 
     public Booking Build()
     {
-        var booking = new Booking(_userId, _timeProvider);
+        var booking = new Booking(_userId, _createdAt);
         foreach (var (ticketTypeId, quantity) in _items)
             booking.AddItem(ticketTypeId, quantity);
         return booking;

@@ -96,7 +96,7 @@ public class OutboxProcessorJob
             var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
             await inboxPublisher.PublishAsync(message.Id, domainEvent, ct);
 
-            message.MarkAsProcessed(_timeProvider);
+            message.MarkAsProcessed(_timeProvider.GetUtcNow());
             await context.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 
@@ -111,58 +111,6 @@ public class OutboxProcessorJob
             await SaveFailureAsync(dto.Id, ex.ToString(), ct);
         }
     }
-    //private async Task ProcessSingleMessageAsync(OutboxMessageDto dto, CancellationToken ct)
-    //{
-    //    using var scope = _scopeFactory.CreateScope();
-    //    var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    //    var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
-
-    //    var message = await context.OutboxMessages
-    //        .FirstOrDefaultAsync(m => m.Id == dto.Id, ct);
-
-    //    if (message is null) return;
-
-    //    // Проверка Inbox (до перехода на составной ключ в Task 2.3 — текущая логика)
-    //    bool alreadyProcessed = await context.InboxMessages
-    //        .AnyAsync(m => m.MessageId == message.Id, ct);
-
-    //    if (alreadyProcessed)
-    //    {
-    //        message.MarkAsProcessed(_timeProvider);
-    //        await context.SaveChangesAsync(ct);
-    //        return;
-    //    }
-
-    //    await using var tx = await context.Database
-    //        .BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-
-    //    try
-    //    {
-    //        //var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
-    //        //await mediator.Publish(domainEvent, ct);
-
-    //        //context.InboxMessages.Add(new InboxMessage(message.Id, message.Type, _timeProvider.GetUtcNow().UtcDateTime));
-
-    //        //message.MarkAsProcessed(_timeProvider);
-    //        //await context.SaveChangesAsync(ct);
-    //        //await tx.CommitAsync(ct);
-
-    //        //_logger.LogInformation("Outbox message {Id} processed", message.Id);
-    //        var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
-    //        var inboxPublisher = scope.ServiceProvider.GetRequiredService<InboxAwarePublisher>();
-    //        await inboxPublisher.PublishAsync(message.Id, domainEvent, ct);
-
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        await tx.RollbackAsync(ct);
-    //        _logger.LogError(ex, "Outbox message {Id} failed", message.Id);
-
-    //        // Запись ошибки в отдельном scope (чистый контекст)
-    //        await SaveFailureAsync(dto.Id, ex.ToString(), ct);
-    //    }
-    //}
-
     private async Task SaveFailureAsync(Guid messageId, string error, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();

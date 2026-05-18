@@ -40,7 +40,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             await db.SaveChangesAsync();
             ticketTypeId = ev.TicketTypes.First().Id;
 
-            var booking = new BookingBuilder(TimeProvider)
+            var booking = new BookingBuilder(TimeProvider.GetUtcNow())
                 .WithUserId(userId)
                 .AddItem(ticketTypeId, 2)
                 .Build();

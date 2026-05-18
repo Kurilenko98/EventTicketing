@@ -27,7 +27,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         var message = new OutboxMessage(
             key,
             JsonSerializer.Serialize(evt),
-            TimeProvider);
+            TimeProvider.GetUtcNow());
 
         await ExecuteDbContextAsync(async db =>
         {
@@ -63,7 +63,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
                 var msg = new OutboxMessage(
                     EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
                     JsonSerializer.Serialize(evt),
-                    TimeProvider);
+                    TimeProvider.GetUtcNow());
                 db.OutboxMessages.Add(msg);
                 messageIds.Add(msg.Id);
             }
@@ -97,7 +97,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             var msg = new OutboxMessage(
                 EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
                 JsonSerializer.Serialize(evt),
-                TimeProvider);
+                TimeProvider.GetUtcNow());
             db.OutboxMessages.Add(msg);
             await db.SaveChangesAsync();
         });

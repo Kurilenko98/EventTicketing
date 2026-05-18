@@ -75,12 +75,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
             foreach (var domainEvent in events)
             {
+                var now = _timeProvider.GetUtcNow();
                 var eventType = domainEvent.GetType();
                 var outboxMessage = new OutboxMessage(
-                    EventTypeRegistry.GetKey(eventType),
-                    JsonSerializer.Serialize(domainEvent, eventType),
-                    _timeProvider
-                );
+    EventTypeRegistry.GetKey(eventType),
+    JsonSerializer.Serialize(domainEvent, eventType),
+    now);
+
                 OutboxMessages.Add(outboxMessage);
             }
         }

@@ -22,7 +22,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 2);
 
         // Act
@@ -40,7 +40,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 1);
 
         _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
@@ -54,7 +54,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 1);
         booking.Confirm(_timeProvider.GetUtcNow());
 
@@ -67,7 +67,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 2);
 
         // Act
@@ -89,7 +89,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 2);
         booking.Confirm(_timeProvider.GetUtcNow());
 
@@ -113,7 +113,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider);
+        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 2);
 
         var now = _timeProvider.GetUtcNow().AddMinutes(15);

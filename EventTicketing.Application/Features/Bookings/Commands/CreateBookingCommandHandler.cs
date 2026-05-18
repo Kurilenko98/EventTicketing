@@ -42,7 +42,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
 
-        var booking = new Booking(request.UserId, _timeProvider);
+        var now = _timeProvider.GetUtcNow();
+        var booking = new Booking(request.UserId, now);
         booking.AddItem(request.TicketTypeId, request.Quantity);
 
         _context.Add(booking);
