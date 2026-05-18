@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Idempotency;
+﻿using EventTicketing.Application.Common.Exceptions;
+using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Domain.Exceptions;
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
@@ -99,6 +100,9 @@ public class GlobalExceptionHandler : IExceptionHandler
             case IdempotencyConflictException ex:
                 SetProblem(problemDetails, 409, "Conflict", ex.Message, "15.5.10");
                 context.Response.Headers["Retry-After"] = "2";
+                break;
+            case ResourceNotFoundException ex:
+                SetProblem(problemDetails, 404, "Resource not found", ex.Message, "15.5.5");
                 break;
 
 
