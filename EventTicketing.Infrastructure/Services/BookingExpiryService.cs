@@ -1,17 +1,19 @@
-﻿using EventTicketing.Application.Common.Constants;
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using NpgsqlTypes;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.Services;
 
 public class BookingExpiryService : IBookingExpiryService
 {
     private const int BatchSize = 100;
+    private const int MaxRetries = 3;
+
     private readonly AppDbContext _context;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BookingExpiryService> _logger;
@@ -25,79 +27,107 @@ public class BookingExpiryService : IBookingExpiryService
 
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct)
     {
-        var now = _timeProvider.GetUtcNow();
         int totalProcessed = 0;
+        bool hasMore = true;
 
-        while (true)
+        while (hasMore)
         {
-            // 1. Загружаем батч просроченных броней
-            var batch = await _context.Bookings
-                .Where(b => b.Status == BookingStatus.Pending && b.ExpiresAt < now)
-                .Include(b => b.Items)
-                .OrderBy(b => b.ExpiresAt)
-                .Take(BatchSize)
-                .ToListAsync(ct);
+            // Обновляем время для каждого батча
+            var now = _timeProvider.GetUtcNow();
+            int retry = 0;
+            bool processed = false;
 
-            if (batch.Count == 0) break;
-
-            // 2. Единый запрос на все TicketType
-            var allTypeIds = batch.SelectMany(b => b.Items.Select(i => i.TicketTypeId)).Distinct().ToList();
-            var ticketTypes = await _context.TicketTypes
-                .Where(tt => allTypeIds.Contains(tt.Id))
-                .ToDictionaryAsync(tt => tt.Id, ct);
-
-            // 3. Обработка в памяти
-            foreach (var booking in batch)
+            while (!processed && retry < MaxRetries)
             {
-                var bookingEventIds = new HashSet<Guid>();
-                foreach (var item in booking.Items)
-                {
-                    var tt = ticketTypes[item.TicketTypeId];
-                    tt.Release(item.Quantity);
-                    bookingEventIds.Add(tt.EventId);
-                }
-                booking.Expire(now, bookingEventIds);
-            }
+                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
 
-            // 4. Сохранение с обработкой конфликтов
-            await SaveBatchWithConcurrencyRetryAsync(ct);
-            _context.ChangeTracker.Clear();
-            totalProcessed += batch.Count;
+                try
+                {
+                    // 1. Атомарно захватываем ID просроченных броней с пессимистической блокировкой
+                    var ids = await _context.Database
+                        .SqlQueryRaw<Guid>(
+                            $@"
+                            SELECT b.""Id""
+                            FROM public.""Bookings"" b
+                            WHERE b.""Status"" = 'Pending' AND b.""ExpiresAt"" < @now
+                            ORDER BY b.""ExpiresAt""
+                            LIMIT {BatchSize}
+                            FOR UPDATE SKIP LOCKED",
+                            new NpgsqlParameter("now", now))
+                        .ToListAsync(ct);
+
+                    if (ids.Count == 0)
+                    {
+                        await tx.RollbackAsync(ct);
+                        hasMore = false;
+                        processed = true;
+                        break;
+                    }
+
+                    hasMore = ids.Count == BatchSize;
+
+                    // 2. Загружаем сущности в той же транзакции
+                    var bookings = await _context.Bookings
+                        .Where(b => ids.Contains(b.Id))
+                        .Include(b => b.Items)
+                            .ThenInclude(i => i.TicketType)
+                        .ToListAsync(ct);
+
+                    // 3. Доменные операции
+                    foreach (var booking in bookings)
+                    {
+                        var affectedEventIds = new HashSet<Guid>();
+
+                        foreach (var item in booking.Items)
+                        {
+                            var ticketType = item.TicketType;
+                            if (ticketType != null)
+                            {
+                                ticketType.Release(item.Quantity);
+                                affectedEventIds.Add(ticketType.EventId);
+                            }
+                        }
+
+                        booking.Expire(now, affectedEventIds);
+                    }
+
+                    // 4. Сохраняем (доменные события автоматически попадают в Outbox)
+                    await _context.SaveChangesAsync(ct);
+                    await tx.CommitAsync(ct);
+
+                    totalProcessed += bookings.Count;
+                    processed = true;
+
+                    // КРИТИЧНО: Очищаем ChangeTracker после успешного коммита, чтобы избежать утечки памяти
+                    _context.ChangeTracker.Clear();
+                }
+                catch (DbUpdateConcurrencyException ex)
+                {
+                    await tx.RollbackAsync(ct);
+                    retry++;
+
+                    _logger.LogWarning(ex,
+                        "Concurrency conflict during expiry processing (attempt {Retry}/{MaxRetries})",
+                        retry, MaxRetries);
+
+                    // Очищаем трекер для чистого состояния перед следующей попыткой
+                    _context.ChangeTracker.Clear();
+
+                    if (retry >= MaxRetries)
+                    {
+                        _logger.LogError(ex, "Max retries exceeded for batch expiry. Some bookings may remain expired.");
+                        throw;
+                    }
+
+                    // Экспоненциальная задержка перед повторной попыткой
+                    await Task.Delay(TimeSpan.FromMilliseconds(100 * retry), ct);
+                }
+            }
         }
 
-        _logger.LogInformation("Expired bookings processed: {Count}", totalProcessed);
-    }
-
-    private async Task SaveBatchWithConcurrencyRetryAsync(CancellationToken ct)
-    {
-        try
+        if (totalProcessed > 0)
         {
-            await _context.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            // Отсоединяем конфликтующие записи и повторяем сохранение
-            foreach (var entry in ex.Entries)
-            {
-                entry.State = EntityState.Detached;
-            }
-            _logger.LogWarning("Skipped {Count} bookings due to concurrency conflict", ex.Entries.Count);
-
-            // Пробуем ещё раз
-            try
-            {
-                await _context.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateConcurrencyException secondEx)
-            {
-                foreach (var entry in secondEx.Entries)
-                {
-                    entry.State = EntityState.Detached;
-                }
-                _logger.LogWarning("Skipped {Count} additional bookings due to concurrency conflict", secondEx.Entries.Count);
-                // Третья попытка (опционально)
-                await _context.SaveChangesAsync(ct);
-            }
+            _logger.LogInformation("Expired bookings processed: {Count}", totalProcessed);
         }
     }
 }
