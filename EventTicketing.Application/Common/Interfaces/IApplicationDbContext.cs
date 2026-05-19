@@ -18,4 +18,6 @@ public interface IApplicationDbContext
     void Remove<T>(T entity) where T : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+    Task<ITransaction> BeginTransactionAsync(System.Data.IsolationLevel isolationLevel, CancellationToken cancellationToken = default);
+    ITransaction? CurrentTransaction { get; }
 }

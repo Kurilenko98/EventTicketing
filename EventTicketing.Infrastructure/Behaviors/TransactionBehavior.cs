@@ -9,28 +9,25 @@ namespace EventTicketing.Infrastructure.Behaviors;
 public class TransactionBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : ITransactionalCommand
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IApplicationDbContext _context;
 
-    public TransactionBehavior(AppDbContext dbContext)
-    {
-        _dbContext = dbContext;
-    }
+    public TransactionBehavior(IApplicationDbContext context) => _context = context;
 
-    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
+    public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
-        if (_dbContext.CurrentTransaction is not null)
+        if (_context.CurrentTransaction is not null)
             return await next();
 
-        await using var tx = await _dbContext.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        await using var tx = await _context.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
             var response = await next();
-            await tx.CommitAsync(cancellationToken);
+            await tx.CommitAsync(ct);
             return response;
         }
         catch
         {
-            await tx.RollbackAsync(cancellationToken);
+            await tx.RollbackAsync(ct);
             throw;
         }
     }

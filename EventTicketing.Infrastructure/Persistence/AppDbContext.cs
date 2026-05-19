@@ -17,6 +17,9 @@ namespace EventTicketing.Infrastructure.Persistence;
 public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>, IApplicationDbContext
 {
     private readonly TimeProvider _timeProvider;
+    private EfTransaction? _currentTransactionWrapper;
+    public ITransaction? CurrentTransaction => _currentTransactionWrapper;
+
 
     public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider) : base(options)
     {
@@ -38,14 +41,29 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public async Task<ITransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
+        if (_currentTransactionWrapper is not null)
+            return _currentTransactionWrapper;
+
         var tx = await Database.BeginTransactionAsync(isolationLevel, cancellationToken);
-        return new EfTransaction(tx);
+        _currentTransactionWrapper = new EfTransaction(tx, () => _currentTransactionWrapper = null);
+        return _currentTransactionWrapper;
+    }
+    public override void Dispose()
+    {
+        _currentTransactionWrapper = null;
+        base.Dispose();
     }
 
-    public ITransaction? CurrentTransaction =>
-        Database.CurrentTransaction is not null
-            ? new EfTransaction(Database.CurrentTransaction)
-            : null;
+    public override async ValueTask DisposeAsync()
+    {
+        _currentTransactionWrapper = null;
+        await base.DisposeAsync();
+    }
+
+    //public ITransaction? CurrentTransaction =>
+    //    Database.CurrentTransaction is not null
+    //        ? new EfTransaction(Database.CurrentTransaction)
+    //        : null;
 
     // ===== Переопределённые SaveChanges с Outbox =====
 
