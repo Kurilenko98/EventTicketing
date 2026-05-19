@@ -48,13 +48,19 @@ public class OutboxProcessorJob
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var sql = $@"
-        UPDATE public.""OutboxMessages""
-        SET ""Status"" = '{OutboxStatus.Pending}', ""ProcessingStartedAt"" = NULL
-        WHERE ""Status"" = '{OutboxStatus.Processing}' 
-          AND ""ProcessingStartedAt"" < NOW() - INTERVAL '{RecoveryTimeoutMinutes} minutes'";
+        var pendingStatus = OutboxStatus.Pending.ToString();
+        var processingStatus = OutboxStatus.Processing.ToString();
+        var recoveryThreshold = _timeProvider.GetUtcNow().AddMinutes(-RecoveryTimeoutMinutes);
 
-        var affected = await context.Database.ExecuteSqlRawAsync(sql, ct);
+        var affected = await context.Database.ExecuteSqlAsync(
+            $"""
+        UPDATE public."OutboxMessages"
+        SET "Status" = {pendingStatus}, "ProcessingStartedAt" = NULL
+        WHERE "Status" = {processingStatus}
+          AND "ProcessingStartedAt" < {recoveryThreshold}
+        """,
+            ct);
+
         if (affected > 0)
             _logger.LogInformation("Recovered {Count} stale outbox messages", affected);
     }
@@ -64,20 +70,23 @@ public class OutboxProcessorJob
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var sql = $@"
-        UPDATE public.""OutboxMessages""
-        SET ""Status"" = '{OutboxStatus.Processing}', ""ProcessingStartedAt"" = NOW()
-        WHERE ""Id"" IN (
-            SELECT ""Id"" FROM public.""OutboxMessages""
-            WHERE ""Status"" = '{OutboxStatus.Pending}' AND ""RetryCount"" < 3
-            ORDER BY ""CreatedAt""
-            LIMIT {BatchSize}
-            FOR UPDATE SKIP LOCKED
-        )
-        RETURNING ""Id"", ""Type"", ""Data""";
+        var pendingStatus = OutboxStatus.Pending.ToString();
+        var processingStatus = OutboxStatus.Processing.ToString();
 
         return await context.Database
-            .SqlQueryRaw<OutboxMessageDto>(sql)
+            .SqlQuery<OutboxMessageDto>(
+                $"""
+            UPDATE public."OutboxMessages"
+            SET "Status" = {processingStatus}, "ProcessingStartedAt" = NOW()
+            WHERE "Id" IN (
+                SELECT "Id" FROM public."OutboxMessages"
+                WHERE "Status" = {pendingStatus} AND "RetryCount" < 3
+                ORDER BY "CreatedAt"
+                LIMIT {BatchSize}
+                FOR UPDATE SKIP LOCKED
+            )
+            RETURNING "Id", "Type", "Data"
+            """)
             .ToListAsync(ct);
     }
 
