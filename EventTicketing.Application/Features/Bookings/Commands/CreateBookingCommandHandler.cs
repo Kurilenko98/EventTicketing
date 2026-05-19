@@ -11,22 +11,17 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
-    private readonly IMediator _mediator;
 
-    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider, IMediator mediator)
+    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
     {
         _context = context;
         _timeProvider = timeProvider;
-        _mediator = mediator;
     }
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
     {
-        // Проверка прав не нужна: контроллер гарантирует, что request.UserId — текущий пользователь
-
         var ev = await _context.Set<Event>()
             .FirstOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
-
         if (ev == null)
             throw new EntityNotFoundException(nameof(Event), request.EventId);
 
@@ -34,22 +29,18 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
         var ticketType = await _context.Set<TicketType>()
-    .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
-
+            .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
         if (ticketType == null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
 
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
 
-        var now = _timeProvider.GetUtcNow();
-        var booking = new Booking(request.UserId, now);
+        var booking = new Booking(request.UserId, _timeProvider.GetUtcNow());
         booking.AddItem(request.TicketTypeId, request.Quantity);
 
         _context.Add(booking);
         await _context.SaveChangesAsync(cancellationToken);
-
-        await _mediator.Publish(new EventCapacityChangedEvent(request.EventId), cancellationToken);
 
         return new CreateBookingResult(booking.Id, booking.ExpiresAt);
     }

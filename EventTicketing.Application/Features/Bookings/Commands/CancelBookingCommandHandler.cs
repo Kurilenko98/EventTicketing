@@ -22,6 +22,7 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
     {
         var booking = await _context.Set<Booking>()
             .Include(b => b.Items)
+                .ThenInclude(i => i.TicketType)
             .Include(b => b.Tickets)
             .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
 
@@ -31,30 +32,15 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         if (booking.UserId != request.UserId)
             throw new UnauthorizedDomainException("You are not the owner of this booking.");
 
-        var ticketTypeIds = booking.Items
-            .Select(i => i.TicketTypeId)
-            .Distinct()
-            .OrderBy(id => id)
-            .ToArray();
-
-        var ticketTypes = await _context.Set<TicketType>()
-    .Where(tt => ticketTypeIds.Contains(tt.Id))
-    .ToDictionaryAsync(tt => tt.Id, cancellationToken);
-
         foreach (var item in booking.Items)
         {
-            if (!ticketTypes.TryGetValue(item.TicketTypeId, out var tt))
-                throw new InvalidOperationException($"TicketType {item.TicketTypeId} was unexpectedly removed.");
+            var tt = item.TicketType
+                ?? throw new InvalidOperationException($"TicketType {item.TicketTypeId} was unexpectedly missing from the loaded graph.");
             tt.Release(item.Quantity);
         }
 
         booking.Cancel();
-
         await _context.SaveChangesAsync(cancellationToken);
-
-        foreach (var eventId in ticketTypes.Values.Select(tt => tt.EventId).Distinct())
-            await _mediator.Publish(new EventCapacityChangedEvent(eventId), cancellationToken);
-
         return Unit.Value;
     }
 }

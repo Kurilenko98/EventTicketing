@@ -1,7 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using EventTicketing.Domain.Common;
+﻿using EventTicketing.Domain.Common;
+using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
+using System;
+using System.Collections.Generic;
 
 namespace EventTicketing.Domain.Entities
 {
@@ -34,6 +35,7 @@ namespace EventTicketing.Domain.Entities
             if (Remaining < quantity)
                 return false;
             Remaining -= quantity;
+            AddDomainEvent(new EventCapacityChangedEvent(EventId));
             return true;
         }
 
@@ -44,6 +46,7 @@ namespace EventTicketing.Domain.Entities
             if (Remaining + quantity > Quantity)
                 throw new InvalidOperationException("Cannot release more than originally available.");
             Remaining += quantity;
+            AddDomainEvent(new EventCapacityChangedEvent(EventId));
         }
 
         public void Update(string name, decimal price, int newQuantity)
