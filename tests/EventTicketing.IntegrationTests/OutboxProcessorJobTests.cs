@@ -51,6 +51,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
     [Fact]
     public async Task ProcessAsync_WithParallelInstances_EachMessageProcessedOnce()
     {
+        // Arrange
         var messageIds = new List<Guid>();
         await ExecuteDbContextAsync(async db =>
         {
@@ -70,10 +71,18 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        var job1 = Services.GetRequiredService<OutboxProcessorJob>();
-        var job2 = Services.GetRequiredService<OutboxProcessorJob>();
-        await Task.WhenAll(job1.ProcessAsync(), job2.ProcessAsync());
+        // Act – каждый job работает в изолированном Scope, scope живёт до завершения задач
+        await using var scope1 = Factory.Services.CreateAsyncScope();
+        await using var scope2 = Factory.Services.CreateAsyncScope();
 
+        var job1 = scope1.ServiceProvider.GetRequiredService<OutboxProcessorJob>();
+        var job2 = scope2.ServiceProvider.GetRequiredService<OutboxProcessorJob>();
+
+        var task1 = job1.ProcessAsync();
+        var task2 = job2.ProcessAsync();
+        await Task.WhenAll(task1, task2);
+
+        // Assert
         await ExecuteDbContextAsync(async db =>
         {
             var inboxIds = await db.InboxMessages.Select(i => i.MessageId).ToListAsync();
