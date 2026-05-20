@@ -142,4 +142,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         var items = await query.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<T>(items, count, pageNumber, pageSize);
     }
+    public async Task<int> ExecuteSqlAsync(FormattableString sql, CancellationToken ct = default)
+    => await Database.ExecuteSqlAsync(sql, ct);
 }

@@ -14,16 +14,13 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
 {
     private readonly IIdempotencyService _idempotencyService;
     private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly ILogger<IdempotentCommandBehavior<TRequest, TResponse>> _logger;
 
     public IdempotentCommandBehavior(
         IIdempotencyService idempotencyService,
-        IHttpContextAccessor httpContextAccessor,
-        ILogger<IdempotentCommandBehavior<TRequest, TResponse>> logger)
+        IHttpContextAccessor httpContextAccessor)
     {
         _idempotencyService = idempotencyService;
         _httpContextAccessor = httpContextAccessor;
-        _logger = logger;
     }
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
@@ -51,11 +48,10 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
             completed = true;
             return response;
         }
-        catch
+        finally
         {
             if (!completed)
                 await _idempotencyService.FailAsync(key, ct);
-            throw;
         }
     }
 }
