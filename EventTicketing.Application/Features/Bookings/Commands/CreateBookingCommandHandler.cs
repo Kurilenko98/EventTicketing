@@ -22,16 +22,21 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     {
         var ev = await _context.Set<Event>()
             .FirstOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
-        if (ev == null)
+        if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.EventId);
 
         if (ev.StartDate <= _timeProvider.GetUtcNow())
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
 
+        // 1. Проверяем существование TicketType
         var ticketType = await _context.Set<TicketType>()
             .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
-        if (ticketType == null)
+        if (ticketType is null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
+
+        // 2. Проверяем бизнес-инвариант принадлежности к событию
+        if (ticketType.EventId != request.EventId)
+            throw new BusinessRuleViolationException("Ticket type does not belong to the specified event.");
 
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
