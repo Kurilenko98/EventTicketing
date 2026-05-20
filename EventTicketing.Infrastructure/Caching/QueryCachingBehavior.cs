@@ -67,43 +67,42 @@ public class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequ
         }
 
         // 2. Попытка захватить распределённую блокировку с таймаутом
+        // Внутри метода Handle, после первичного чтения кэша...
+
         string lockKey = $"lock:{cacheKey}";
         var deadline = _timeProvider.GetUtcNow().Add(LockTimeout);
-        bool lockAcquired = false;
+        string? lockToken = null;
 
         try
         {
+            // 1. Цикл ожидания и захвата блокировки
             while (_timeProvider.GetUtcNow() < deadline)
             {
-                if (await _distributedLock.AcquireAsync(lockKey, DbExecutionTtl, ct))
+                lockToken = await _distributedLock.AcquireAsync(lockKey, DbExecutionTtl, ct);
+                if (lockToken is not null)
                 {
-                    lockAcquired = true;
-                    break;
+                    break; // Блокировка успешно захвачена
                 }
 
                 await Task.Delay(LockRetryDelay, ct);
 
+                // Повторная попытка чтения кэша, пока ждём
                 var cachedDuringWait = await _cacheService.GetAsync<TResponse>(cacheKey, ct);
-                if (cachedDuringWait is not null) return cachedDuringWait;
+                if (cachedDuringWait is not null)
+                    return cachedDuringWait;
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Distributed lock infrastructure failed for key {LockKey}. Processing query directly.", lockKey);
-            return await next();
-        }
 
-        if (!lockAcquired)
-        {
-            _logger.LogWarning("Distributed lock timeout for key {LockKey}. Executing query directly without caching.", lockKey);
-            return await next();
-        }
+            // Если вышли из цикла, а токен так и не получили — таймаут
+            if (lockToken is null)
+            {
+                _logger.LogWarning("Distributed lock timeout for key {LockKey}", lockKey);
+                return await next();
+            }
 
-        try
-        {
-            // 3. Двойная проверка кэша под защитой лока
+            // 2. Double-check под защитой блокировки
             var cachedUnderLock = await _cacheService.GetAsync<TResponse>(cacheKey, ct);
-            if (cachedUnderLock is not null) return cachedUnderLock;
+            if (cachedUnderLock is not null)
+                return cachedUnderLock;
 
             _logger.LogInformation("Cache miss under lock for key {CacheKey}. Fetching from database.", cacheKey);
             var response = await next();
@@ -122,18 +121,22 @@ public class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequ
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error occurred during cache population under lock for key {CacheKey}.", cacheKey);
+            _logger.LogError(ex, "Error occurred during distributed lock lifecycle or cache population for key {CacheKey}", cacheKey);
             return await next();
         }
         finally
         {
-            try
+            // Гарантированное освобождение ресурса
+            if (lockToken is not null)
             {
-                await _distributedLock.ReleaseAsync(lockKey, ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogCritical(ex, "Failed to release distributed lock for key {LockKey}. Lock will expire by TTL.", lockKey);
+                try
+                {
+                    await _distributedLock.ReleaseAsync(lockKey, lockToken, ct);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogCritical(ex, "Failed to release distributed lock for key {LockKey}", lockKey);
+                }
             }
         }
     }

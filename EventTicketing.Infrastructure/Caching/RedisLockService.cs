@@ -6,7 +6,6 @@ namespace EventTicketing.Infrastructure.Caching;
 public class RedisLockService : IDistributedLock
 {
     private readonly IDatabase _database;
-    private readonly string _lockToken = Guid.NewGuid().ToString();
 
     private const string ReleaseLockScript = @"
         if redis.call('get', KEYS[1]) == ARGV[1] then
@@ -20,16 +19,19 @@ public class RedisLockService : IDistributedLock
         _database = connection.GetDatabase();
     }
 
-    public async Task<bool> AcquireAsync(string key, TimeSpan duration, CancellationToken ct)
+    public async Task<string?> AcquireAsync(string key, TimeSpan duration, CancellationToken ct)
     {
-        return await _database.StringSetAsync(key, _lockToken, duration, When.NotExists);
+        // Генерируем новый токен для каждого захвата
+        var token = Guid.NewGuid().ToString();
+        bool acquired = await _database.StringSetAsync(key, token, duration, When.NotExists);
+        return acquired ? token : null;
     }
 
-    public async Task ReleaseAsync(string key, CancellationToken ct)
+    public async Task ReleaseAsync(string key, string lockToken, CancellationToken ct)
     {
         await _database.ScriptEvaluateAsync(
             ReleaseLockScript,
-            [new RedisKey(key)],
-            [new RedisValue(_lockToken)]);
+            new RedisKey[] { new RedisKey(key) },
+            new RedisValue[] { new RedisValue(lockToken) });
     }
 }

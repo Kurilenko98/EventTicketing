@@ -1,16 +1,24 @@
-﻿using System.Threading;
-using System.Threading.Tasks;
-
-namespace EventTicketing.Application.Common.Interfaces;
+﻿namespace EventTicketing.Application.Common.Interfaces;
 
 /// <summary>
-/// Распределённая блокировка для предотвращения гонок при обновлении кэша.
+/// Distributed locking to prevent race conditions when updating the cache.
 /// </summary>
 public interface IDistributedLock
 {
-    /// <summary>Пытается захватить блокировку на указанное время.</summary>
-    Task<bool> AcquireAsync(string key, TimeSpan duration, CancellationToken cancellationToken);
+    /// <summary>
+    /// Attempts to acquire a lock. Returns a token on success, null if the resource is busy.
+    /// </summary>
+    /// <param name="key">The lock key.</param>
+    /// <param name="duration">The lock lifetime.</param>
+    /// <param name="ct">The cancellation token.</param>
+    /// <returns>The lock token, or null if acquisition failed.</returns>
+    Task<string?> AcquireAsync(string key, TimeSpan duration, CancellationToken ct);
 
-    /// <summary>Освобождает блокировку.</summary>
-    Task ReleaseAsync(string key, CancellationToken cancellationToken);
+    /// <summary>
+    /// Releases the lock using the token obtained during acquisition.
+    /// </summary>
+    /// <param name="key">Lock key.</param>
+    /// <param name="lockToken">Token obtained from <see cref="AcquireAsync"/>.</param>
+    /// <param name="ct">Cancellation token.</param>
+    Task ReleaseAsync(string key, string lockToken, CancellationToken ct);
 }
