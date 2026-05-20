@@ -41,10 +41,7 @@ builder.Host.UseSerilog((context, config) =>
 });
 
 // ===== Services =====
-builder.Services.AddControllers(opt =>
-{
-    opt.Filters.Add<IdempotencyHeaderFilter>();
-});
+builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 

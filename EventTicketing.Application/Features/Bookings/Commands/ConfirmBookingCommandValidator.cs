@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using EventTicketing.Application.Common.Validation;
+using FluentValidation;
 
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
@@ -8,6 +9,7 @@ namespace EventTicketing.Application.Features.Bookings.Commands
         {
             RuleFor(x => x.BookingId).NotEmpty();
             RuleFor(x => x.UserId).NotEmpty();
+            RuleFor(x => x.IdempotencyKey).MustBeValidIdempotencyKey();
         }
     }
 }

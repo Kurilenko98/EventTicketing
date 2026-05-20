@@ -30,7 +30,7 @@ public class CreateBookingCommandHandlerTests
     public async Task Handle_ShouldThrowEntityNotFoundException_WhenTicketTypeDoesNotExist()
     {
         var eventId = Guid.NewGuid();
-        var command = new CreateBookingCommand(Guid.NewGuid(), eventId, Guid.NewGuid(), 1);
+        var command = new CreateBookingCommand(Guid.NewGuid(), eventId, Guid.NewGuid(), 1, Guid.NewGuid().ToString());
 
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Test Event", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
@@ -52,7 +52,7 @@ public class CreateBookingCommandHandlerTests
         var foreignEventId = Guid.NewGuid();
         var ticketTypeId = Guid.NewGuid();
 
-        var command = new CreateBookingCommand(Guid.NewGuid(), targetEventId, ticketTypeId, 1);
+        var command = new CreateBookingCommand(Guid.NewGuid(), targetEventId, ticketTypeId, 1, Guid.NewGuid().ToString());
 
         var targetEvent = TestEntityFactory.CreateWithId<Event>(targetEventId,
             "Target Event", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),

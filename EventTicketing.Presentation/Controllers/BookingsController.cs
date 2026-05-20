@@ -30,10 +30,12 @@ namespace EventTicketing.Presentation.Controllers
         /// Reserve tickets for an event. Creates a pending booking that expires after 10 minutes.
         /// </summary>
         [HttpPost]
-        public async Task<ActionResult<CreateBookingResult>> CreateBooking([FromBody] CreateBookingRequest request)
+        public async Task<ActionResult<CreateBookingResult>> CreateBooking([FromBody] CreateBookingRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
             var userId = _currentUserService.GetRequiredUserId();
-            var command = new CreateBookingCommand(userId, request.EventId, request.TicketTypeId, request.Quantity);
+            var command = new CreateBookingCommand(
+                userId, request.EventId, request.TicketTypeId, request.Quantity,
+                idempotencyKey ?? string.Empty);
             var result = await _mediator.Send(command);
             return CreatedAtAction(nameof(GetBookingById), new { id = result.BookingId }, result);
         }
@@ -42,10 +44,10 @@ namespace EventTicketing.Presentation.Controllers
         /// Confirm a pending booking. Generates tickets and marks the booking as completed.
         /// </summary>
         [HttpPost("{id}/confirm")]
-        public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id)
+        public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
             var userId = _currentUserService.GetRequiredUserId();
-            var result = await _mediator.Send(new ConfirmBookingCommand(id, userId));
+            var result = await _mediator.Send(new ConfirmBookingCommand(id, userId, idempotencyKey ?? string.Empty));
             return Ok(result);
         }
 
@@ -53,10 +55,10 @@ namespace EventTicketing.Presentation.Controllers
         /// Cancel a booking. Releases reserved seats back to the event.
         /// </summary>
         [HttpPost("{id}/cancel")]
-        public async Task<IActionResult> CancelBooking(Guid id)
+        public async Task<IActionResult> CancelBooking(Guid id, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
             var userId = _currentUserService.GetRequiredUserId();
-            await _mediator.Send(new CancelBookingCommand(id, userId));
+            await _mediator.Send(new CancelBookingCommand(id, userId, idempotencyKey ?? string.Empty));
             return NoContent();
         }
 

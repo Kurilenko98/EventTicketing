@@ -10,8 +10,10 @@ public static class TestEntityFactory
     /// </summary>
     public static TEntity CreateWithId<TEntity>(Guid id, params object[] constructorArgs) where TEntity : class
     {
-        var entity = (TEntity)Activator.CreateInstance(typeof(TEntity), constructorArgs)
-            ?? throw new InvalidOperationException("Cannot create entity instance.");
+        var rawInstance = Activator.CreateInstance(typeof(TEntity), constructorArgs)
+    ?? throw new InvalidOperationException($"Failed to create an instance of {typeof(TEntity).FullName}.");
+
+        var entity = (TEntity)rawInstance;
 
         SetPrivateId(entity, id);
         return entity;

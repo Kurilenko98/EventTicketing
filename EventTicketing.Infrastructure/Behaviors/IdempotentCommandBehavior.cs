@@ -1,36 +1,34 @@
-﻿using System;
-using System.Threading;
-using System.Threading.Tasks;
+﻿using EventTicketing.Application.Common.Behaviors;
 using EventTicketing.Application.Common.Idempotency;
-using EventTicketing.Application.Common.Behaviors;
+using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
-using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
 public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IIdempotentMarker
+    where TRequest : IIdempotentRequest
 {
     private readonly IIdempotencyService _idempotencyService;
-    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public IdempotentCommandBehavior(
-        IIdempotencyService idempotencyService,
-        IHttpContextAccessor httpContextAccessor)
+    public IdempotentCommandBehavior(IIdempotencyService idempotencyService)
     {
         _idempotencyService = idempotencyService;
-        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
-        var httpContext = _httpContextAccessor.HttpContext;
-        if (httpContext == null) return await next();
+        var key = request.IdempotencyKey;
 
-        var key = httpContext.Request.Headers["Idempotency-Key"].FirstOrDefault();
+        // Defensive check на случай, если валидация не сработала
         if (string.IsNullOrEmpty(key))
-            throw new InvalidOperationException("Idempotency-Key header is required.");
+        {
+            throw new ValidationException(new[]
+            {
+                new ValidationFailure(nameof(request.IdempotencyKey),
+                    "Idempotency key missing from pipeline execution context.")
+            });
+        }
 
         var result = await _idempotencyService.TryStartAsync(key, typeof(TResponse), ct);
 
@@ -51,6 +49,8 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
         finally
         {
             if (!completed)
+                // FailAsync is intentionally empty: TransactionBehavior's rollback
+                // will automatically remove the "null" placeholder from PostgreSQL.
                 await _idempotencyService.FailAsync(key, ct);
         }
     }

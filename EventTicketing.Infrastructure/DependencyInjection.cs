@@ -52,6 +52,8 @@ namespace EventTicketing.Infrastructure
             })
             .AddJwtBearer(); // Без параметров – настройки подхватятся из ConfigureJwtBearerOptions
 
+            services.AddAuthorization();
+
             services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
 
             services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
@@ -101,10 +103,10 @@ namespace EventTicketing.Infrastructure
             // Behaviors – строгий порядок от внешнего к внутреннему
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));        // 1. Валидация
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));  // 2. Идемпотентность
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));        // 3. Транзакция
 
             return services;
         }

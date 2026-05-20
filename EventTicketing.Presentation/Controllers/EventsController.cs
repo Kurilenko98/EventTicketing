@@ -88,9 +88,11 @@ public class EventsController : ControllerBase
     /// </summary>
     [HttpDelete("{id}")]
     [Authorize(Roles = "Admin,Organizer")]
-    public async Task<IActionResult> DeleteEvent(Guid id)
+    public async Task<IActionResult> DeleteEvent(
+    Guid id,
+    [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
     {
-        await _mediator.Send(new DeleteEventCommand(id));
+        await _mediator.Send(new DeleteEventCommand(id, idempotencyKey ?? string.Empty));
         return NoContent();
     }
 }

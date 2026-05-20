@@ -43,7 +43,7 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 3);
+        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 3, Guid.NewGuid().ToString());
 
         CreateBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
@@ -95,7 +95,7 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 2);
+        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
 
         using (var actScope = Factory.Services.CreateScope())
         {

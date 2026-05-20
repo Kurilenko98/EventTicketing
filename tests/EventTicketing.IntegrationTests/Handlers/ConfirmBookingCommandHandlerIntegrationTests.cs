@@ -49,7 +49,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             bookingId = booking.Id;
         }
 
-        var command = new ConfirmBookingCommand(bookingId, userId);
+        var command = new ConfirmBookingCommand(bookingId, userId, Guid.NewGuid().ToString());
 
         ConfirmBookingResult result;
         using (var actScope = Factory.Services.CreateScope())

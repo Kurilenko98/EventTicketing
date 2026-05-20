@@ -91,6 +91,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             })
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
+            services.AddAuthorization();
             // Удаляем все Hosted Services, чтобы Hangfire и DbInitializer не стартовали в тестах
             var hostedServiceDescriptors = services
                 .Where(d => d.ServiceType == typeof(IHostedService))
