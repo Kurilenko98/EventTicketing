@@ -62,21 +62,24 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
             //services.AddTransient<BookingExpiryJob>();
             services.AddScoped<IBookingExpiryService, BookingExpiryService>();
-            // Redis
-            services.AddStackExchangeRedisCache(options =>
+
+            services.Configure<RedisOptions>(options =>
             {
-                options.Configuration = configuration.GetConnectionString("Redis");
-                options.InstanceName = "EventTicketing_";
+                var instanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";
+                options.InstanceName = instanceName;
             });
 
+            // ConnectionMultiplexer (уже был)
             services.AddSingleton<IConnectionMultiplexer>(sp =>
             {
                 var configStr = configuration.GetConnectionString("Redis")!;
                 var config = ConfigurationOptions.Parse(configStr);
-                config.AbortOnConnectFail = false;   // разрешаем стартовать без Redis
-                config.ConnectRetry = 5;            // повторные попытки подключения
+                config.AbortOnConnectFail = false;
+                config.ConnectRetry = 5;
                 return ConnectionMultiplexer.Connect(config);
             });
+
+            // Сервис кэша
             services.AddScoped<ICacheService, RedisCacheService>();
             services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
