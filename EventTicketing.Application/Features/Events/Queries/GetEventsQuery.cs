@@ -14,7 +14,6 @@ public record GetEventsQuery(
     string? Location = null
 ) : ICachedQuery<PaginatedList<EventDto>>, IVersionedCacheKey
 {
-    // Для обычного кэша без версионирования (используется внутри behavior)
     public string CacheKey => GetBaseCacheKey();
     public TimeSpan? Expiration => TimeSpan.FromMinutes(5);
     public bool BypassCache => HasFilters;

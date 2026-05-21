@@ -1,6 +1,8 @@
+version: '3.8'
+
 services:
   postgres:
-    image: postgres:15
+    image: postgres:15-alpine
     container_name: event_ticketing_postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-event_ticketing}
@@ -23,27 +25,27 @@ services:
     restart: unless-stopped
 
   api:
-   build:
-    context: .
-    dockerfile: Dockerfile
-   container_name: event_ticketing_api
-   ports:
-    - "5000:80"
-   environment:
-    - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=${POSTGRES_DB:-event_ticketing};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};SearchPath=public;Pooling=false
-    - ConnectionStrings__Redis=redis:6379
-    - Jwt__Key=${JWT_KEY}
-    - Jwt__Issuer=${JWT_ISSUER}
-    - Jwt__Audience=${JWT_AUDIENCE}
-    - Jwt__ExpireMinutes=${JWT_EXPIRE_MINUTES}
-    - ASPNETCORE_URLS=http://+:80
-    - ASPNETCORE_ENVIRONMENT=Development
-    - Logging__LogLevel__Microsoft.AspNetCore.Authentication=Debug
-    - Logging__LogLevel__Microsoft.IdentityModel=Debug
-   depends_on:
-    - postgres
-    - redis
-   restart: unless-stopped
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: event_ticketing_api
+    ports:
+      - "5000:8080" 
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=${POSTGRES_DB:-event_ticketing};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};SearchPath=public
+      - ConnectionStrings__Redis=redis:6379
+      - Jwt__Key=${JWT_KEY}
+      - Jwt__Issuer=${JWT_ISSUER}
+      - Jwt__Audience=${JWT_AUDIENCE}
+      - Jwt__ExpireMinutes=${JWT_EXPIRE_MINUTES}
+      - ASPNETCORE_HTTP_PORTS=8080 
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Logging__LogLevel__Microsoft.AspNetCore.Authentication=Debug
+      - Logging__LogLevel__Microsoft.IdentityModel=Debug
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
 
 volumes:
   postgres_data:

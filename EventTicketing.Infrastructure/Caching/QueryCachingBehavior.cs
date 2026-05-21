@@ -2,7 +2,6 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 
-//namespace EventTicketing.Application.Common.Behaviors;
 namespace EventTicketing.Infrastructure.Caching;
 
 public class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>

@@ -18,7 +18,7 @@ using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ===== Строгая валидация конфигурации (Fail Fast) =====
+// ===== Strict configuration validation (Fail Fast) =====
 var jwtSection = builder.Configuration.GetSection("Jwt");
 builder.Services.AddOptions<JwtSettings>()
     .BindConfiguration("Jwt")
@@ -32,7 +32,6 @@ builder.Services.AddOptions<JwtSettings>()
     }, "JWT Key is missing, placeholder, or too short.")
     .ValidateOnStart();
 
-// ... остальной код builder.Services
 builder.Host.UseSerilog((context, config) =>
 {
     config.ReadFrom.Configuration(context.Configuration)

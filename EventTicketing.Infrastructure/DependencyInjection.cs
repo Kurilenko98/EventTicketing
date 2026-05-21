@@ -50,7 +50,7 @@ namespace EventTicketing.Infrastructure
                 options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
                 options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
             })
-            .AddJwtBearer(); // Без параметров – настройки подхватятся из ConfigureJwtBearerOptions
+            .AddJwtBearer(); 
 
             services.AddAuthorization();
 
@@ -62,7 +62,6 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
             services.AddHostedService<DbInitializer>();
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
-            //services.AddTransient<BookingExpiryJob>();
             services.AddScoped<IBookingExpiryService, BookingExpiryService>();
 
             services.Configure<RedisOptions>(options =>
@@ -71,7 +70,6 @@ namespace EventTicketing.Infrastructure
                 options.InstanceName = instanceName;
             });
 
-            // ConnectionMultiplexer (уже был)
             services.AddSingleton<IConnectionMultiplexer>(sp =>
             {
                 var configStr = configuration.GetConnectionString("Redis")!;
@@ -81,7 +79,6 @@ namespace EventTicketing.Infrastructure
                 return ConnectionMultiplexer.Connect(config);
             });
 
-            // Сервис кэша
             services.AddScoped<ICacheService, RedisCacheService>();
             services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
@@ -97,16 +94,32 @@ namespace EventTicketing.Infrastructure
 
             services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
             services.AddScoped<InboxAwarePublisher>();
+            services.AddScoped<OutboxProcessorJob>();
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
 
             // Behaviors – строгий порядок от внешнего к внутреннему
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));        // 1. Валидация
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));  // 2. Идемпотентность
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));        // 3. Транзакция
+
+            // Behaviors – порядок от внешнего к внутреннему:
+            // 1. Retry (самый внешний)
+            // 2. Авторизация
+            // 3. Валидация
+            // 4. Кэширование запросов (только для IRequest, ICachedQuery)
+            // 5. Транзакция
+            // 6. Идемпотентность (внутри транзакции, атомарно с бизнес-логикой)
+
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));        // 1. Валидация
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));  // 2. Идемпотентность
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));        // 3. Транзакция
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
             return services;
         }

@@ -7,8 +7,8 @@ namespace EventTicketing.Application.Common.Interfaces;
 
 public interface IApplicationDbContext
 {
-    IQueryable<T> Query<T>() where T : class;      // AsNoTracking — для чтения
-    IQueryable<T> Set<T>() where T : class;        // с трекингом — для команд
+    IQueryable<T> Query<T>() where T : class;
+    IQueryable<T> Set<T>() where T : class;
     Task<T?> FirstOrDefaultAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class;
     Task<List<T>> ToListAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class;
     Task<PaginatedList<T>> ToPaginatedListAsync<T>(IQueryable<T> query, int pageNumber, int pageSize, CancellationToken ct) where T : class;

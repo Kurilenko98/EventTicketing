@@ -32,7 +32,6 @@ public class BookingExpiryService : IBookingExpiryService
 
         while (hasMore)
         {
-            // Обновляем время для каждого батча
             var now = _timeProvider.GetUtcNow();
             int retry = 0;
             bool processed = false;
@@ -43,7 +42,6 @@ public class BookingExpiryService : IBookingExpiryService
 
                 try
                 {
-                    // 1. Атомарно захватываем ID просроченных броней с пессимистической блокировкой
                     var ids = await _context.Database
                         .SqlQueryRaw<Guid>(
                             $@"
@@ -66,14 +64,12 @@ public class BookingExpiryService : IBookingExpiryService
 
                     hasMore = ids.Count == BatchSize;
 
-                    // 2. Загружаем сущности в той же транзакции
                     var bookings = await _context.Bookings
                         .Where(b => ids.Contains(b.Id))
                         .Include(b => b.Items)
                             .ThenInclude(i => i.TicketType)
                         .ToListAsync(ct);
 
-                    // 3. Доменные операции
                     foreach (var booking in bookings)
                     {
                         var affectedEventIds = new HashSet<Guid>();
@@ -91,14 +87,12 @@ public class BookingExpiryService : IBookingExpiryService
                         booking.Expire(now, affectedEventIds);
                     }
 
-                    // 4. Сохраняем (доменные события автоматически попадают в Outbox)
                     await _context.SaveChangesAsync(ct);
                     await tx.CommitAsync(ct);
 
                     totalProcessed += bookings.Count;
                     processed = true;
 
-                    // КРИТИЧНО: Очищаем ChangeTracker после успешного коммита, чтобы избежать утечки памяти
                     _context.ChangeTracker.Clear();
                 }
                 catch (DbUpdateConcurrencyException ex)
@@ -110,7 +104,6 @@ public class BookingExpiryService : IBookingExpiryService
                         "Concurrency conflict during expiry processing (attempt {Retry}/{MaxRetries})",
                         retry, MaxRetries);
 
-                    // Очищаем трекер для чистого состояния перед следующей попыткой
                     _context.ChangeTracker.Clear();
 
                     if (retry >= MaxRetries)
@@ -119,7 +112,6 @@ public class BookingExpiryService : IBookingExpiryService
                         throw;
                     }
 
-                    // Экспоненциальная задержка перед повторной попыткой
                     await Task.Delay(TimeSpan.FromMilliseconds(100 * retry), ct);
                 }
             }

@@ -11,6 +11,4 @@ public record UpdateEventCommand(
     DateTimeOffset EndDate,
     string Location,
     List<TicketTypeUpdateInput> TicketTypes) : IRequest<Unit>;
-
-// Application/Features/Events/Commands/UpdateEventCommand.cs
 public record TicketTypeUpdateInput(Guid? Id, string Name, decimal Price, int Quantity);

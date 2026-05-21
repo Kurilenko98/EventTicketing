@@ -3,7 +3,7 @@
 namespace EventTicketing.Application.Common.Idempotency;
 
 /// <summary>
-/// Выбрасывается, когда запрос с указанным ключом уже выполняется в данный момент.
+/// Thrown when a request with the specified key is already in progress.
 /// </summary>
 public class IdempotencyConflictException : Exception
 {

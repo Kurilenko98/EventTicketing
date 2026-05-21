@@ -18,7 +18,7 @@ public class RedisCacheService : ICacheService
     {
         _database = redisConnection.GetDatabase();
         _instanceName = redisOptions.Value.InstanceName;
-        _jsonOptions = jsonOptions.Value; // единые настройки сериализации приложения
+        _jsonOptions = jsonOptions.Value;
     }
 
     private string Prefixed(string key) => _instanceName + key;

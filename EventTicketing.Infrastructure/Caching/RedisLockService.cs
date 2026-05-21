@@ -21,7 +21,6 @@ public class RedisLockService : IDistributedLock
 
     public async Task<string?> AcquireAsync(string key, TimeSpan duration, CancellationToken ct)
     {
-        // Генерируем новый токен для каждого захвата
         var token = Guid.NewGuid().ToString();
         bool acquired = await _database.StringSetAsync(key, token, duration, When.NotExists);
         return acquired ? token : null;

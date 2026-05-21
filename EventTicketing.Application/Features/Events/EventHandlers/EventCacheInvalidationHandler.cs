@@ -14,8 +14,6 @@ public class EventCacheInvalidationHandler :
     private readonly ICacheService _cacheService;
 
     public EventCacheInvalidationHandler(ICacheService cacheService) => _cacheService = cacheService;
-
-    // Структурные изменения — инвалидируем и список (через версию), и детали
     public async Task Handle(EventCreatedEvent notification, CancellationToken ct)
     {
         await _cacheService.IncrementAsync(CacheConstants.EventsListVersionKey, ct);
@@ -24,7 +22,6 @@ public class EventCacheInvalidationHandler :
 
     public async Task Handle(EventUpdatedEvent notification, CancellationToken ct)
     {
-        // Любое обновление (включая цену) сбрасывает версию списка и детали
         await _cacheService.IncrementAsync(CacheConstants.EventsListVersionKey, ct);
         await _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
     }
@@ -34,8 +31,6 @@ public class EventCacheInvalidationHandler :
         await _cacheService.IncrementAsync(CacheConstants.EventsListVersionKey, ct);
         await _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
     }
-
-    // Изменение вместимости — только детали мероприятия
     public Task Handle(EventCapacityChangedEvent notification, CancellationToken ct)
         => _cacheService.InvalidateTagAsync($"events:{notification.EventId}", ct);
 }

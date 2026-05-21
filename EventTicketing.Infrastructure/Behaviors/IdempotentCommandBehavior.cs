@@ -20,7 +20,6 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
     {
         var key = request.IdempotencyKey;
 
-        // Defensive check на случай, если валидация не сработала
         if (string.IsNullOrEmpty(key))
         {
             throw new ValidationException(new[]
@@ -49,8 +48,6 @@ public class IdempotentCommandBehavior<TRequest, TResponse> : IPipelineBehavior<
         finally
         {
             if (!completed)
-                // FailAsync is intentionally empty: TransactionBehavior's rollback
-                // will automatically remove the "null" placeholder from PostgreSQL.
                 await _idempotencyService.FailAsync(key, ct);
         }
     }

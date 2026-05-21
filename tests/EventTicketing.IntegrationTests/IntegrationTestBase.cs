@@ -56,15 +56,6 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         return await action(dbContext);
     }
 
-    //public virtual async Task InitializeAsync()
-    //{
-    //    await Factory.ResetDatabaseAsync();
-
-    //    // После очистки БД восстанавливаем роли, необходимые для тестов
-    //    using var scope = Factory.Services.CreateScope();
-    //    var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-    //    await initializer.SeedRolesAsync();
-    //}
 
     protected async Task ProcessOutboxMessagesAsync()
     {
@@ -80,5 +71,4 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         await expiryService.ProcessExpiredBookingsAsync(CancellationToken.None);
     }
 
-    //public virtual Task DisposeAsync() => Task.CompletedTask;
 }

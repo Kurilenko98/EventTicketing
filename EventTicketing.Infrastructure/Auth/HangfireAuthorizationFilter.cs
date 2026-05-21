@@ -13,12 +13,9 @@ namespace EventTicketing.Infrastructure.Auth
         public bool Authorize(DashboardContext context)
         {
             var httpContext = context.GetHttpContext();
-
-            // Пользователь должен быть аутентифицирован
             if (httpContext.User?.Identity?.IsAuthenticated != true)
                 return false;
 
-            // Проверяем наличие роли Admin
             return httpContext.User.IsInRole(Roles.Admin);
         }
     }

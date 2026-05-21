@@ -1,13 +1,13 @@
 ﻿namespace EventTicketing.Application.Common.Behaviors;
 
-/// <summary>Базовый интерфейс для запросов, поддерживающих идемпотентность.</summary>
+/// <summary>Base interface for queries that support idempotency.</summary>
 public interface IIdempotentRequest
 {
     string IdempotencyKey { get; }
 }
 
-/// <summary>Маркер идемпотентной команды без возвращаемого значения.</summary>
+/// <summary>Marker interface for idempotent commands without a return value.</summary>
 public interface IIdempotentCommand : IIdempotentRequest { }
 
-/// <summary>Маркер идемпотентной команды с возвращаемым значением.</summary>
+/// <summary>Marker interface for idempotent commands with a return value.</summary>
 public interface IIdempotentCommand<out TResponse> : IIdempotentRequest { }

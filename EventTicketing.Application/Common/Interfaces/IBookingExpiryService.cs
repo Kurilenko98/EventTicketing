@@ -4,10 +4,10 @@ using System.Threading.Tasks;
 namespace EventTicketing.Application.Common.Interfaces;
 
 /// <summary>
-/// Сервис для обработки просроченных броней.
+/// Service for processing expired bookings.
 /// </summary>
 public interface IBookingExpiryService
 {
-    /// <summary>Выполняет массовое истечение броней и возврат билетов.</summary>
+    /// <summary>Performs mass expiration of reservations and ticket refunds.</summary>
     Task ProcessExpiredBookingsAsync(CancellationToken cancellationToken);
 }

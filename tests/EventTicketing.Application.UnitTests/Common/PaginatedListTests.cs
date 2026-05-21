@@ -11,7 +11,7 @@ public class PaginatedListTests
     public async Task CreateAsync_ShouldReturnCorrectPage()
     {
         var data = Enumerable.Range(1, 20).Select(i => i.ToString());
-        var queryable = new TestAsyncEnumerable<string>(data); // это IQueryable<string>
+        var queryable = new TestAsyncEnumerable<string>(data);
 
         var page = await PaginatedList<string>.CreateAsync(queryable, 2, 5);
 
