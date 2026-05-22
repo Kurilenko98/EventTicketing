@@ -2,8 +2,8 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Outbox;
 using EventTicketing.Infrastructure.Identity;
+using EventTicketing.Infrastructure.Persistence.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -122,12 +122,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
                     errorCodesToAdd: null));
         }
     }
-    public async Task<int> ExecuteSqlInterpolatedAsync(FormattableString sql, CancellationToken cancellationToken = default)
-    {
-        return await Database.ExecuteSqlInterpolatedAsync(sql, cancellationToken);
-    }
-
-    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>(); // без AsNoTracking
+    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>();
     IQueryable<T> IApplicationDbContext.Query<T>() => base.Set<T>().AsNoTracking();
 
     async Task<T?> IApplicationDbContext.FirstOrDefaultAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
@@ -142,6 +137,4 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         var items = await query.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<T>(items, count, pageNumber, pageSize);
     }
-    public async Task<int> ExecuteSqlAsync(FormattableString sql, CancellationToken ct = default)
-    => await Database.ExecuteSqlAsync(sql, ct);
 }

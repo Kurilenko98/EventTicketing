@@ -1,21 +1,22 @@
 ﻿using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Services;
 
 public class IdempotencyService : IIdempotencyService
 {
-    private readonly IApplicationDbContext _context;
+    private readonly AppDbContext _context;
     private readonly TimeProvider _timeProvider;
     private readonly JsonSerializerOptions _jsonOptions;
 
     public IdempotencyService(
-        IApplicationDbContext context,
+        AppDbContext context,
         TimeProvider timeProvider,
         IOptions<JsonOptions> jsonOptions)
     {
@@ -28,7 +29,7 @@ public class IdempotencyService : IIdempotencyService
     {
         var now = _timeProvider.GetUtcNow();
 
-        var rowsInserted = await _context.ExecuteSqlAsync(
+        var rowsInserted = await _context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "IdempotentRequests" ("Id", "Key", "ResponseJson", "OccurredAt")
             VALUES ({Guid.NewGuid()}, {key}, 'null', {now})
@@ -37,7 +38,7 @@ public class IdempotencyService : IIdempotencyService
 
         if (rowsInserted == 0)
         {
-            var existing = await _context.Query<IdempotentRequest>()
+            var existing = await _context.IdempotentRequests
                 .FirstOrDefaultAsync(r => r.Key == key, ct);
 
             if (existing?.ResponseJson is not null && existing.ResponseJson != "null")
@@ -56,10 +57,13 @@ public class IdempotencyService : IIdempotencyService
     public async Task CompleteAsync<TResponse>(string key, TResponse response, CancellationToken ct)
     {
         var json = JsonSerializer.Serialize(response, _jsonOptions);
-        await _context.Query<IdempotentRequest>()
+        await _context.IdempotentRequests
             .Where(r => r.Key == key)
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.ResponseJson, json), ct);
     }
 
+    // No cleanup needed: idempotency key INSERT is wrapped in the same
+    // business transaction (see IdempotentCommandBehavior order in DI).
+    // On failure the transaction rolls back the key atomically.
     public Task FailAsync(string key, CancellationToken ct) => Task.CompletedTask;
 }

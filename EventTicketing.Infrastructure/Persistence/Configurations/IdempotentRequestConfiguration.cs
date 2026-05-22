@@ -1,4 +1,4 @@
-﻿using EventTicketing.Domain.Entities;
+﻿using EventTicketing.Infrastructure.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 

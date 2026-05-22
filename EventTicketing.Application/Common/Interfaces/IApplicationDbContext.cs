@@ -20,9 +20,4 @@ public interface IApplicationDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<ITransaction> BeginTransactionAsync(System.Data.IsolationLevel isolationLevel, CancellationToken cancellationToken = default);
     ITransaction? CurrentTransaction { get; }
-
-    /// <summary>
-    /// Executes a raw SQL command against the database.
-    /// </summary>
-    Task<int> ExecuteSqlAsync(FormattableString sql, CancellationToken ct = default);
 }

@@ -14,9 +14,6 @@
 		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
 			<_Parameter1>EventTicketing.Domain.UnitTests</_Parameter1>
 		</AssemblyAttribute>
-		<AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
-			<_Parameter1>EventTicketing.Infrastructure</_Parameter1>
-		</AssemblyAttribute>
 	</ItemGroup>
 	
 </Project>

@@ -1,4 +1,6 @@
-﻿namespace EventTicketing.Domain.Outbox;
+﻿using System;
+
+namespace EventTicketing.Infrastructure.Persistence.Outbox;
 
 public class OutboxMessage
 {
@@ -9,8 +11,6 @@ public class OutboxMessage
     public DateTimeOffset? ProcessedAt { get; private set; }
     public string? Error { get; private set; } = null!;
     public int RetryCount { get; private set; }
-
-    // Новые поля
     public string Status { get; private set; } = OutboxStatus.Pending;
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
 

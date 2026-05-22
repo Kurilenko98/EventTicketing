@@ -1,5 +1,5 @@
-﻿using EventTicketing.Domain.Outbox;
-using EventTicketing.Infrastructure.Persistence;
+﻿using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Infrastructure.Persistence.Outbox;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;

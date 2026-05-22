@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Infrastructure.Persistence.Outbox;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
