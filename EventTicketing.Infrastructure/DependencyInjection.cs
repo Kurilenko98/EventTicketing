@@ -98,13 +98,8 @@ namespace EventTicketing.Infrastructure
 
             services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
 
-            // Behaviors – строгий порядок от внешнего к внутреннему
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));        // 1. Валидация
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));  // 2. Идемпотентность
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));        // 3. Транзакция
+            // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
+            services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
 
             // Behaviors – порядок от внешнего к внутреннему:
             // 1. Retry (самый внешний)

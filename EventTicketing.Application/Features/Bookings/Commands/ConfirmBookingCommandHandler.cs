@@ -11,11 +11,16 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 {
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
+    private readonly ITicketNumberGenerator _ticketNumberGenerator;
 
-    public ConfirmBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    public ConfirmBookingCommandHandler(
+        IApplicationDbContext context,
+        TimeProvider timeProvider,
+        ITicketNumberGenerator ticketNumberGenerator)
     {
         _context = context;
         _timeProvider = timeProvider;
+        _ticketNumberGenerator = ticketNumberGenerator;
     }
 
     public async Task<ConfirmBookingResult> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
@@ -37,10 +42,22 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             return new ConfirmBookingResult(numbers);
         }
 
-        booking.Confirm(_timeProvider.GetUtcNow());
+        var now = _timeProvider.GetUtcNow();
+        int totalTickets = booking.Items.Sum(i => i.Quantity);
+        var ticketNumbers = Enumerable
+            .Range(0, totalTickets)
+            .Select(_ => _ticketNumberGenerator.Generate())
+            .ToList();
 
+        booking.Confirm(now, ticketNumbers);
+
+        // EF Core marks tickets created inside the domain aggregate with a client-generated
+        // (non-default) Guid as Modified rather than Added. Without explicit Add, EF generates
+        // UPDATE statements for non-existent rows, causing DbUpdateConcurrencyException.
         foreach (var ticket in booking.Tickets)
+        {
             _context.Add(ticket);
+        }
 
         await _context.SaveChangesAsync(cancellationToken);
 

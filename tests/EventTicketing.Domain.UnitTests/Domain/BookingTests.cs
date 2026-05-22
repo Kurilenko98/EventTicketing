@@ -10,6 +10,7 @@ namespace EventTicketing.Domain.UnitTests;
 
 public class BookingTests
 {
+    private static string TestTicketNumber() => $"TEST-{Guid.NewGuid():N}";
     private readonly FakeTimeProvider _timeProvider;
 
     public BookingTests()
@@ -26,7 +27,9 @@ public class BookingTests
         booking.AddItem(ticketType.Id, 2);
 
         // Act
-        booking.Confirm(_timeProvider.GetUtcNow());
+        var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
+        booking.Confirm(_timeProvider.GetUtcNow(), numbers);
+
 
         // Assert
         Assert.Equal(BookingStatus.Confirmed, booking.Status);
@@ -46,7 +49,9 @@ public class BookingTests
         _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow()));
+        var numbers = new List<string> { TestTicketNumber() };
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow().AddMinutes(15), numbers));
+
     }
 
     [Fact]
@@ -56,10 +61,11 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 1);
-        booking.Confirm(_timeProvider.GetUtcNow());
+        var numbers = Enumerable.Range(0, 1).Select(_ => TestTicketNumber()).ToList();
+        booking.Confirm(_timeProvider.GetUtcNow(), numbers);
 
         // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow()));
+        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow(), numbers));
     }
 
     [Fact]
@@ -91,7 +97,8 @@ public class BookingTests
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
         booking.AddItem(ticketType.Id, 2);
-        booking.Confirm(_timeProvider.GetUtcNow());
+        var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
+        booking.Confirm(_timeProvider.GetUtcNow(), numbers);
 
         // Act
         booking.Cancel();

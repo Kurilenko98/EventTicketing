@@ -32,16 +32,6 @@ namespace EventTicketing.Domain.Entities
             Items.Add(new BookingItem(ticketTypeId, quantity));
         }
 
-        public void Confirm(DateTimeOffset confirmedAt)
-        {
-            if (Status != BookingStatus.Pending)
-                throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
-            if (confirmedAt > ExpiresAt)
-                throw new InvalidOperationException("Booking has expired.");
-            Status = BookingStatus.Confirmed;
-            GenerateTickets();
-            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
-        }
 
         public void Cancel()
         {
@@ -72,18 +62,31 @@ namespace EventTicketing.Domain.Entities
             AddDomainEvent(new BookingExpiredEvent(Id, itemsInfo, affectedEventIds));
         }
 
-        private void GenerateTickets()
+        public void Confirm(DateTimeOffset confirmedAt, IReadOnlyList<string> ticketNumbers)
         {
+            if (Status != BookingStatus.Pending)
+                throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
+            if (confirmedAt > ExpiresAt)
+                throw new InvalidOperationException("Booking has expired.");
+
+            int expectedCount = Items.Sum(i => i.Quantity);
+            if (ticketNumbers.Count != expectedCount)
+                throw new ArgumentException(
+                    $"Expected {expectedCount} ticket numbers but received {ticketNumbers.Count}.");
+
+            Status = BookingStatus.Confirmed;
+            GenerateTickets(ticketNumbers);
+            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
+        }
+
+        private void GenerateTickets(IReadOnlyList<string> ticketNumbers)
+        {
+            int index = 0;
             foreach (var item in Items)
             {
                 for (int i = 0; i < item.Quantity; i++)
                 {
-                    var ticket = new Ticket(
-                        ticketNumber: TicketNumberGenerator.Generate(CreatedAt),
-                        bookingId: Id,
-                        ticketTypeId: item.TicketTypeId
-                    );
-                    Tickets.Add(ticket);
+                    Tickets.Add(new Ticket(ticketNumbers[index++], Id, item.TicketTypeId));
                 }
             }
         }
