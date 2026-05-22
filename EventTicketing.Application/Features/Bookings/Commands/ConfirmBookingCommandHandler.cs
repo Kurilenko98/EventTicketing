@@ -44,16 +44,15 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
         var now = _timeProvider.GetUtcNow();
         int totalTickets = booking.Items.Sum(i => i.Quantity);
-        var ticketNumbers = Enumerable
-            .Range(0, totalTickets)
+        var ticketNumbers = Enumerable.Range(0, totalTickets)
             .Select(_ => _ticketNumberGenerator.Generate())
             .ToList();
 
         booking.Confirm(now, ticketNumbers);
 
-        // EF Core marks tickets created inside the domain aggregate with a client-generated
-        // (non-default) Guid as Modified rather than Added. Without explicit Add, EF generates
-        // UPDATE statements for non-existent rows, causing DbUpdateConcurrencyException.
+        // EF Core marks tickets with client-generated Guid keys as Modified instead of Added
+        // when they are added to a tracked aggregate's navigation collection.
+        // Explicit Add is required to force INSERT statements.
         foreach (var ticket in booking.Tickets)
         {
             _context.Add(ticket);

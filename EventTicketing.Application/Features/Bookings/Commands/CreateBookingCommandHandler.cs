@@ -25,8 +25,7 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.EventId);
 
-        if (ev.StartDate <= _timeProvider.GetUtcNow())
-            throw new BusinessRuleViolationException("Cannot book tickets for past events.");
+        ev.EnsureIsUpcoming(_timeProvider.GetUtcNow());
 
         // 1. Проверяем существование TicketType
         var ticketType = await _context.Set<TicketType>()

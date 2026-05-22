@@ -89,4 +89,11 @@ public class Event : BaseEntity
     {
         AddDomainEvent(new EventDeletedEvent(Id));
     }
+    public void EnsureIsUpcoming(DateTimeOffset now)
+    {
+        if (StartDate <= now)
+        {
+            throw new BusinessRuleViolationException("Cannot book tickets for past events.");
+        }
+    }
 }
