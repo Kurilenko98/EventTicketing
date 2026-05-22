@@ -23,7 +23,7 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
         var userId = Guid.NewGuid();
         var organizerId = Guid.NewGuid();
         Guid bookingId;
-        Guid ticketTypeId;
+        TicketType ticketType;
 
         using (var arrangeScope = Factory.Services.CreateScope())
         {
@@ -38,11 +38,11 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
                 .Build();
             db.Events.Add(ev);
             await db.SaveChangesAsync();
-            ticketTypeId = ev.TicketTypes.First().Id;
+            ticketType = ev.TicketTypes.First();
 
             var booking = new BookingBuilder(TimeProvider.GetUtcNow())
                 .WithUserId(userId)
-                .AddItem(ticketTypeId, 2)
+                .AddItem(ticketType, 2)
                 .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();

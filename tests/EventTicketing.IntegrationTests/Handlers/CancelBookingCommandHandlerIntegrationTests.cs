@@ -47,7 +47,7 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
 
             var booking = new BookingBuilder(TimeProvider.GetUtcNow())
                 .WithUserId(userId)
-                .AddItem(ticketTypeId, 2)
+                .AddItem(ticketType, 2)
                 .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();

@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Domain.Entities;
-using Microsoft.Extensions.Time.Testing;
 
 namespace EventTicketing.IntegrationTests.Builders;
 
@@ -7,26 +6,30 @@ public class BookingBuilder
 {
     private Guid _userId = Guid.NewGuid();
     private DateTimeOffset _createdAt;
-    private readonly List<(Guid TicketTypeId, int Quantity)> _items = new();
+    private readonly List<(TicketType TicketType, int Quantity)> _items = new();
 
     public BookingBuilder(DateTimeOffset createdAt)
     {
         _createdAt = createdAt;
     }
 
-
-    public BookingBuilder WithUserId(Guid userId) { _userId = userId; return this; }
-    public BookingBuilder AddItem(Guid ticketTypeId, int quantity)
+    public BookingBuilder WithUserId(Guid userId)
     {
-        _items.Add((ticketTypeId, quantity));
+        _userId = userId;
+        return this;
+    }
+
+    public BookingBuilder AddItem(TicketType ticketType, int quantity)
+    {
+        _items.Add((ticketType, quantity));
         return this;
     }
 
     public Booking Build()
     {
         var booking = new Booking(_userId, _createdAt);
-        foreach (var (ticketTypeId, quantity) in _items)
-            booking.AddItem(ticketTypeId, quantity);
+        foreach (var (ticketType, quantity) in _items)
+            booking.AddItem(ticketType, quantity);
         return booking;
     }
 }

@@ -72,19 +72,14 @@ public class BookingExpiryService : IBookingExpiryService
 
                     foreach (var booking in bookings)
                     {
-                        var affectedEventIds = new HashSet<Guid>();
-
+                        // Release reserved capacity before expiring the booking
                         foreach (var item in booking.Items)
                         {
-                            var ticketType = item.TicketType;
-                            if (ticketType != null)
-                            {
-                                ticketType.Release(item.Quantity);
-                                affectedEventIds.Add(ticketType.EventId);
-                            }
+                            item.TicketType?.Release(item.Quantity);
                         }
 
-                        booking.Expire(now, affectedEventIds);
+                        // Let the aggregate compute and return affected event IDs
+                        var affectedEventIds = booking.Expire(now);
                     }
 
                     await _context.SaveChangesAsync(ct);

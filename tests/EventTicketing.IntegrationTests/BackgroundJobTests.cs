@@ -39,7 +39,7 @@ public class BackgroundJobTests : IntegrationTestBase
             tt!.TryReserve(2);
             var booking = new BookingBuilder(TimeProvider.GetUtcNow())
                 .WithUserId(userId)
-                .AddItem(ticketTypeId, 2)
+                .AddItem(tt, 2)
                 .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
@@ -82,7 +82,7 @@ public class BackgroundJobTests : IntegrationTestBase
             tt!.TryReserve(1);
             var booking = new BookingBuilder(TimeProvider.GetUtcNow())
                 .WithUserId(Guid.NewGuid())
-                .AddItem(ticketTypeId, 1)
+                .AddItem(tt, 1)
                 .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();

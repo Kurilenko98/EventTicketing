@@ -24,7 +24,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 2);
+        booking.AddItem(    ticketType, 2);
 
         // Act
         var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
@@ -44,7 +44,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 1);
+        booking.AddItem(ticketType, 1);
 
         _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
 
@@ -60,7 +60,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 1);
+        booking.AddItem(ticketType, 1);
         var numbers = Enumerable.Range(0, 1).Select(_ => TestTicketNumber()).ToList();
         booking.Confirm(_timeProvider.GetUtcNow(), numbers);
 
@@ -74,7 +74,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 2);
+        booking.AddItem(ticketType, 2);
 
         // Act
         booking.Cancel();
@@ -96,7 +96,7 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 2);
+        booking.AddItem(ticketType, 2);
         var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
         booking.Confirm(_timeProvider.GetUtcNow(), numbers);
 
@@ -121,16 +121,18 @@ public class BookingTests
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
         var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(ticketType.Id, 2);
+        booking.AddItem(ticketType, 2);
 
         var now = _timeProvider.GetUtcNow().AddMinutes(15);
         _timeProvider.SetUtcNow(now);
 
         // Act
-        booking.Expire(now, new HashSet<Guid>());
+        var affectedEventIds = booking.Expire(now);
 
         // Assert
         Assert.Equal(BookingStatus.Expired, booking.Status);
+        Assert.Single(affectedEventIds);
+        Assert.Contains(ticketType.EventId, affectedEventIds);
 
         var evt = Assert.Single(booking.DomainEvents);
         Assert.IsType<BookingExpiredEvent>(evt);
