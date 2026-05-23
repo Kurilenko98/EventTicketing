@@ -3,7 +3,6 @@ using EventTicketing.Infrastructure;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Presentation.ExceptionHandling;
-using EventTicketing.Presentation.Filters;
 using Hangfire;
 using Hangfire.PostgreSql;
 using HealthChecks.Redis;
