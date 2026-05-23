@@ -91,7 +91,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             inboxIds.Should().HaveSameCount(messageIds);
 
             var statuses = await db.OutboxMessages.Select(m => m.Status).ToListAsync();
-            statuses.Should().AllBe(OutboxStatus.Processed);
+            statuses.Should().AllBeEquivalentTo(OutboxMessageStatus.Processed);
         });
     }
     [Fact]
@@ -119,7 +119,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         await ExecuteDbContextAsync(async db =>
         {
             var msg = await db.OutboxMessages.FirstAsync();
-            msg.Status.Should().Be("Processed");
+            msg.Status.Should().Be(OutboxMessageStatus.Processed);
         });
     }
 }

@@ -9,9 +9,10 @@ public class OutboxMessage
     public string Data { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ProcessedAt { get; private set; }
-    public string? Error { get; private set; } = null!;
+    public string? Error { get; private set; }
     public int RetryCount { get; private set; }
-    public string Status { get; private set; } = OutboxStatus.Pending;
+
+    public OutboxMessageStatus Status { get; private set; } = OutboxMessageStatus.Pending;
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
     public OutboxMessage(string type, string data, DateTimeOffset createdAt)
@@ -20,26 +21,26 @@ public class OutboxMessage
         Type = type;
         Data = data;
         CreatedAt = createdAt;
-        Status = OutboxStatus.Pending;
+        Status = OutboxMessageStatus.Pending;
     }
 
     private OutboxMessage() { }
 
     public void MarkAsProcessing(DateTimeOffset now)
     {
-        Status = OutboxStatus.Processing;
+        Status = OutboxMessageStatus.Processing;
         ProcessingStartedAt = now;
     }
 
     public void MarkAsProcessed(DateTimeOffset now)
     {
         ProcessedAt = now;
-        Status = OutboxStatus.Processed;
+        Status = OutboxMessageStatus.Processed;
     }
 
     public void MarkAsFailed(string error)
     {
-        Status = OutboxStatus.Pending;
+        Status = OutboxMessageStatus.Pending;
         ProcessingStartedAt = null;
         Error = Truncate(error, 2000);
         RetryCount++;
@@ -47,5 +48,4 @@ public class OutboxMessage
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];
-
 }

@@ -15,7 +15,9 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.ProcessedAt);
         builder.Property(m => m.Error).HasMaxLength(1000);
         builder.Property(m => m.RetryCount).IsRequired();
-        builder.Property(m => m.Status).IsRequired().HasMaxLength(20);
         builder.Property(m => m.ProcessingStartedAt);
+
+        // Enum хранится как строка
+        builder.Property(m => m.Status).HasConversion<string>();
     }
 }

@@ -48,8 +48,8 @@ public class OutboxProcessorJob
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var pendingStatus = OutboxStatus.Pending.ToString();
-        var processingStatus = OutboxStatus.Processing.ToString();
+        var pendingStatus = OutboxMessageStatus.Pending.ToString();
+        var processingStatus = OutboxMessageStatus.Processing.ToString();
         var recoveryThreshold = _timeProvider.GetUtcNow().AddMinutes(-RecoveryTimeoutMinutes);
 
         var affected = await context.Database.ExecuteSqlAsync(
@@ -70,8 +70,8 @@ public class OutboxProcessorJob
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var pendingStatus = OutboxStatus.Pending.ToString();
-        var processingStatus = OutboxStatus.Processing.ToString();
+        var pendingStatus = OutboxMessageStatus.Pending.ToString();
+        var processingStatus = OutboxMessageStatus.Processing.ToString();
 
         return await context.Database
             .SqlQuery<OutboxMessageDto>(
@@ -89,7 +89,6 @@ public class OutboxProcessorJob
             """)
             .ToListAsync(ct);
     }
-
     private async Task ProcessSingleMessageAsync(OutboxMessageDto dto, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
