@@ -96,7 +96,10 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<InboxAwarePublisher>();
             services.AddScoped<OutboxProcessorJob>();
 
-            services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly()));
+            services.AddMediatR(cfg =>
+    cfg.RegisterServicesFromAssemblies(
+        Assembly.GetExecutingAssembly(),
+        typeof(Application.DependencyInjection).Assembly));
 
             // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
             services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
