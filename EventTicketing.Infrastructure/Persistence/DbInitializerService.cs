@@ -3,6 +3,7 @@ using EventTicketing.Domain.Constants;
 using EventTicketing.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using System.Security.Cryptography;
@@ -17,19 +18,22 @@ public class DbInitializerService : IDbInitializer
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<DbInitializerService> _logger;
+    private readonly IConfiguration _configuration;
 
     public DbInitializerService(
         AppDbContext dbContext,
         RoleManager<IdentityRole<Guid>> roleManager,
         UserManager<ApplicationUser> userManager,
         TimeProvider timeProvider,
-        ILogger<DbInitializerService> logger)
+        ILogger<DbInitializerService> logger,
+        IConfiguration configuration)
     {
         _dbContext = dbContext;
         _roleManager = roleManager;
         _userManager = userManager;
         _timeProvider = timeProvider;
         _logger = logger;
+        _configuration = configuration;
     }
 
 
@@ -103,10 +107,12 @@ public class DbInitializerService : IDbInitializer
                 UserName = adminEmail,
                 Email = adminEmail,
                 FullName = "Administrator",
-                CreatedAt = _timeProvider.GetUtcNow() 
+                CreatedAt = _timeProvider.GetUtcNow()
             };
 
-            var result = await _userManager.CreateAsync(adminUser, "Admin123!");
+            var adminPassword = _configuration["Seed:AdminPassword"]
+    ?? throw new InvalidOperationException("Seed:AdminPassword must be configured.");
+            var result = await _userManager.CreateAsync(adminUser, adminPassword);
             if (result.Succeeded)
             {
                 await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
