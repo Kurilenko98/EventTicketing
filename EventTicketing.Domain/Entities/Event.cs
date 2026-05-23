@@ -47,26 +47,14 @@ public class Event : BaseEntity
         Location = location;
         AddDomainEvent(new EventUpdatedEvent(Id));
     }
-
-    public List<Guid> GetTicketTypeIdsToRemove(IEnumerable<TicketTypeInfo> inputs)
-    {
-        var inputIds = inputs.Where(t => t.Id.HasValue).Select(t => t.Id!.Value).ToHashSet();
-        return TicketTypes.Where(tt => !inputIds.Contains(tt.Id)).Select(tt => tt.Id).ToList();
-    }
-
-    public void UpdateTicketTypes(IEnumerable<TicketTypeInfo> inputs, bool hasBookingsOnRemovedTypes)
+    public IReadOnlyCollection<Guid> UpdateTicketTypes(IEnumerable<TicketTypeInfo> inputs)
     {
         var inputIds = inputs.Where(t => t.Id.HasValue).Select(t => t.Id!.Value).ToHashSet();
         var toRemove = TicketTypes.Where(tt => !inputIds.Contains(tt.Id)).ToList();
+        var removedIds = toRemove.Select(tt => tt.Id).ToList();
 
-        if (toRemove.Any())
-        {
-            if (hasBookingsOnRemovedTypes)
-                throw new BusinessRuleViolationException(
-                    "Cannot delete ticket types that have existing bookings. Consider updating them instead.");
-            foreach (var tt in toRemove)
-                TicketTypes.Remove(tt);
-        }
+        foreach (var tt in toRemove)
+            TicketTypes.Remove(tt);
 
         foreach (var input in inputs)
         {
@@ -83,6 +71,7 @@ public class Event : BaseEntity
         }
 
         AddDomainEvent(new EventUpdatedEvent(Id));
+        return removedIds;
     }
 
     public void Delete()

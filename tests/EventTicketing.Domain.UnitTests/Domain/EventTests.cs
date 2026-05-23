@@ -31,7 +31,7 @@ public class EventTests
 
         // Пытаемся обновить список – оставляем пустой (удаляем Standard, не добавляя новых)
         var inputs = new List<TicketTypeInfo>(); // пустой список
-        ev.UpdateTicketTypes(inputs, hasBookingsOnRemovedTypes: false);
+        ev.UpdateTicketTypes(inputs);
 
         Assert.Empty(ev.TicketTypes);
     }
@@ -46,7 +46,7 @@ public class EventTests
             new TicketTypeInfo(null, "VIP", 200, 5)
         };
 
-        ev.UpdateTicketTypes(inputs, hasBookingsOnRemovedTypes: false);
+        ev.UpdateTicketTypes(inputs);
 
         Assert.Single(ev.TicketTypes);
         var added = ev.TicketTypes.First();
@@ -67,46 +67,12 @@ public class EventTests
             new TicketTypeInfo(existing.Id, "Standard Updated", 150, 20)
         };
 
-        ev.UpdateTicketTypes(inputs, hasBookingsOnRemovedTypes: false);
+        ev.UpdateTicketTypes(inputs);
 
         Assert.Single(ev.TicketTypes);
         var updated = ev.TicketTypes.First();
         Assert.Equal("Standard Updated", updated.Name);
         Assert.Equal(150, updated.Price);
         Assert.Equal(20, updated.Quantity);
-    }
-
-    [Fact]
-    public void UpdateTicketTypes_RemovingTypeWithBookings_ThrowsException()
-    {
-        var ev = CreateEvent();
-        var typeToRemove = new TicketType("Standard", 100, 10, ev.Id);
-        ev.TicketTypes.Add(typeToRemove);
-
-        // Пытаемся удалить тип, для которого есть брони (hasBookingsOnRemovedTypes = true)
-        var inputs = new List<TicketTypeInfo>(); // пусто – удаление всех
-        Assert.Throws<BusinessRuleViolationException>(() =>
-            ev.UpdateTicketTypes(inputs, hasBookingsOnRemovedTypes: true));
-    }
-
-    [Fact]
-    public void GetTicketTypeIdsToRemove_ShouldReturnIdsOfTypesNotInInputs()
-    {
-        var ev = CreateEvent();
-        var type1 = new TicketType("Type1", 50, 10, ev.Id);
-        var type2 = new TicketType("Type2", 75, 5, ev.Id);
-        ev.TicketTypes.Add(type1);
-        ev.TicketTypes.Add(type2);
-
-        // Во входных данных только type1
-        var inputs = new List<TicketTypeInfo>
-        {
-            new TicketTypeInfo(type1.Id, "Type1", 50, 10)
-        };
-
-        var toRemove = ev.GetTicketTypeIdsToRemove(inputs);
-
-        Assert.Single(toRemove);
-        Assert.Contains(type2.Id, toRemove);
     }
 }

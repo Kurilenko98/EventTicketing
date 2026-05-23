@@ -32,15 +32,19 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 
         var ticketTypeInfos = request.TicketTypes
-            .Select(t => new TicketTypeInfo(t.Id, t.Name, t.Price, t.Quantity))
-            .ToList();
+    .Select(t => new TicketTypeInfo(t.Id, t.Name, t.Price, t.Quantity))
+    .ToList();
 
-        var toRemoveIds = ev.GetTicketTypeIdsToRemove(ticketTypeInfos);
+        var removedIds = ev.UpdateTicketTypes(ticketTypeInfos);
 
-        var hasBookings = toRemoveIds.Any() && await _context.Set<BookingItem>()
-            .AnyAsync(bi => toRemoveIds.Contains(bi.TicketTypeId), cancellationToken);
-
-        ev.UpdateTicketTypes(ticketTypeInfos, hasBookings);
+        if (removedIds.Any())
+        {
+            var hasBookings = await _context.Set<BookingItem>()
+                .AnyAsync(bi => removedIds.Contains(bi.TicketTypeId), cancellationToken);
+            if (hasBookings)
+                throw new BusinessRuleViolationException(
+                    "Cannot delete ticket types that have existing bookings. Consider updating them instead.");
+        }
 
         await _context.SaveChangesAsync(cancellationToken);
         return Unit.Value;
