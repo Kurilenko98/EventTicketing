@@ -110,6 +110,32 @@ public class ArchitectureTests
 
         AssertResult(result, "Все API-контроллеры обязаны наследоваться от ControllerBase и иметь суффикс 'Controller'.");
     }
+    [Fact]
+    public void Domain_Should_Not_Contain_Infrastructure_Models()
+    {
+        var domainTypes = typeof(Domain.Entities.Event).Assembly.GetTypes()
+            .Where(t => t.Namespace?.StartsWith("EventTicketing.Domain") == true);
+
+        var forbiddenNames = new HashSet<string>
+    {
+        "OutboxMessage", "InboxMessage", "OutboxStatus",
+        "IdempotentRequest", "EventTypeRegistry"
+    };
+
+        var found = domainTypes.Where(t => forbiddenNames.Contains(t.Name)).ToList();
+        Assert.Empty(found);
+    }
+    [Fact]
+    public void Domain_Should_Not_Reference_Cryptography()
+    {
+        var result = Types.InAssembly(typeof(Domain.Entities.Event).Assembly)
+            .ShouldNot()
+            .HaveDependencyOn("System.Security.Cryptography")
+            .GetResult();
+
+        Assert.True(result.IsSuccessful,
+            "Domain layer must not depend on cryptographic primitives.");
+    }
 
     /// <summary>
     /// Helper method for generating diagnostic messages when tests fail.
