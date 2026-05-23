@@ -14,6 +14,10 @@ public class EventCacheInvalidationHandler :
     private readonly ICacheService _cacheService;
 
     public EventCacheInvalidationHandler(ICacheService cacheService) => _cacheService = cacheService;
+
+    // Cache invalidation for capacity changes is the sole responsibility of
+    // EventCapacityChangedEvent, fired by TicketType.TryReserve() and Release().
+    // No other handler should duplicate this invalidation for booking lifecycle events.
     public async Task Handle(EventCreatedEvent notification, CancellationToken ct)
     {
         await _cacheService.IncrementAsync(CacheConstants.EventsListVersionKey, ct);
