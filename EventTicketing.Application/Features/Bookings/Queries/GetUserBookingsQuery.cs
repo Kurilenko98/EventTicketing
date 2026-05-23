@@ -1,8 +1,12 @@
-﻿using MediatR;
+﻿using EventTicketing.Application.Common.Behaviors;
+using EventTicketing.Application.Common.Models;
+using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Queries
 {
-    public record GetUserBookingsQuery(Guid UserId) : IRequest<List<BookingSummaryDto>>;
+    public record GetUserBookingsQuery(Guid UserId, int PageNumber = 1, int PageSize = 20)
+    : IRequest<PaginatedList<BookingSummaryDto>>, IUserRequest;
+
 
     /// <summary>
     /// Summary view of a booking for list display.

@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.Features.Bookings.Queries;
 using EventTicketing.Domain.Constants;
@@ -76,27 +77,27 @@ namespace EventTicketing.Presentation.Controllers
         /// Get all bookings of the currently authenticated user.
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult<List<BookingSummaryDto>>> GetMyBookings()
+        public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetMyBookings(
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] int pageSize = 20)
         {
             var userId = _currentUserService.GetRequiredUserId();
-            var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
-            return Ok(bookings);
+            var result = await _mediator.Send(new GetUserBookingsQuery(userId, pageNumber, pageSize));
+            return Ok(result);
         }
 
         /// <summary>
         /// Get bookings of a specific user (Admin only, or the user themselves).
         /// </summary>
         [HttpGet("user/{userId}")]
-        public async Task<ActionResult<List<BookingSummaryDto>>> GetUserBookings(Guid userId)
+        public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetUserBookings(
+    Guid userId,
+    [FromQuery] int pageNumber = 1,
+    [FromQuery] int pageSize = 20)
         {
-            var currentUserId = _currentUserService.GetRequiredUserId();
-            var isAdmin = User.IsInRole(Roles.Admin);
-
-            if (currentUserId != userId && !isAdmin)
-                return Forbid();
-
-            var bookings = await _mediator.Send(new GetUserBookingsQuery(userId));
-            return Ok(bookings);
+            // AuthorizationBehavior выполнит проверку прав автоматически
+            var result = await _mediator.Send(new GetUserBookingsQuery(userId, pageNumber, pageSize));
+            return Ok(result);
         }
     }
 
