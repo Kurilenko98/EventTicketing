@@ -56,7 +56,7 @@ namespace EventTicketing.Infrastructure
 
             services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
 
-            services.Configure<JwtSettings>(configuration.GetSection("Jwt"));
+            services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
 
             services.AddScoped<IDbInitializer, DbInitializerService>();
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
