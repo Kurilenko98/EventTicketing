@@ -21,25 +21,25 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
 
     public async Task<Unit> Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
-        var user = new ApplicationUser
+        ApplicationUser user = new()
         {
             UserName = request.Email,
             Email = request.Email,
             FullName = request.FullName,
-            CreatedAt = _timeProvider.GetUtcNow().UtcDateTime
+            CreatedAt = _timeProvider.GetUtcNow()
         };
 
-        var result = await _userManager.CreateAsync(user, request.Password);
+        IdentityResult result = await _userManager.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
-            var failures = result.Errors
+            List<ValidationFailure> failures = result.Errors
                 .Select(e => new ValidationFailure(e.Code, e.Description))
                 .ToList();
 
             throw new ValidationException(failures);
         }
 
-        await _userManager.AddToRoleAsync(user, Roles.Customer);
+        _ = await _userManager.AddToRoleAsync(user, Roles.Customer);
         return Unit.Value;
     }
 }

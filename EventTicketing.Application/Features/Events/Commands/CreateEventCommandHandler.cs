@@ -17,13 +17,15 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
 
     public async Task<Guid> Handle(CreateEventCommand request, CancellationToken cancellationToken)
     {
-        var ev = new Event(request.Title, request.Description, request.StartDate, request.EndDate,
-                           request.Location, request.OrganizerId, _timeProvider.GetUtcNow().UtcDateTime);
-        foreach (var ttInput in request.TicketTypes)
+        Event ev = new(request.Title, request.Description, request.StartDate, request.EndDate,
+                   request.Location, request.OrganizerId, _timeProvider.GetUtcNow());
+        foreach (TicketTypeInput ttInput in request.TicketTypes)
+        {
             ev.TicketTypes.Add(new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id));
+        }
 
         _context.Add(ev);
-        await _context.SaveChangesAsync(cancellationToken);
+        _ = await _context.SaveChangesAsync(cancellationToken);
         return ev.Id;
     }
 }
