@@ -39,16 +39,18 @@ public class DbInitializerService : IDbInitializer
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
+        _ = await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
 
-        var connection = (NpgsqlConnection)_dbContext.Database.GetDbConnection();
+        NpgsqlConnection connection = (NpgsqlConnection)_dbContext.Database.GetDbConnection();
         if (connection.State != System.Data.ConnectionState.Open)
+        {
             await connection.OpenAsync(cancellationToken);
+        }
 
         int lockId = GetDeterministicLockId(_dbContext.Database.GetConnectionString()!);
 
-        await using var lockCmd = new NpgsqlCommand($"SELECT pg_try_advisory_lock({lockId})", connection);
-        var isLocked = (bool?)await lockCmd.ExecuteScalarAsync(cancellationToken) ?? false;
+        await using NpgsqlCommand lockCmd = new($"SELECT pg_try_advisory_lock({lockId})", connection);
+        bool isLocked = (bool?)await lockCmd.ExecuteScalarAsync(cancellationToken) ?? false;
 
         if (!isLocked)
         {
@@ -72,24 +74,23 @@ public class DbInitializerService : IDbInitializer
         }
         finally
         {
-            await using var unlockCmd = new NpgsqlCommand($"SELECT pg_advisory_unlock({lockId})", connection);
-            await unlockCmd.ExecuteNonQueryAsync(cancellationToken);
+            await using NpgsqlCommand unlockCmd = new($"SELECT pg_advisory_unlock({lockId})", connection);
+            _ = await unlockCmd.ExecuteNonQueryAsync(cancellationToken);
         }
     }
 
     public async Task SeedRolesAsync()
     {
         string[] roles = { Roles.Admin, Roles.Organizer, Roles.Customer };
-        foreach (var role in roles)
+        foreach (string role in roles)
         {
             if (!await _roleManager.RoleExistsAsync(role))
             {
-                var result = await _roleManager.CreateAsync(new IdentityRole<Guid>(role));
+                IdentityResult result = await _roleManager.CreateAsync(new IdentityRole<Guid>(role));
                 if (!result.Succeeded)
                 {
-                    var error = $"Failed to create role {role}: {string.Join(", ", result.Errors.Select(e => e.Description))}";
-                    _logger.LogCritical(error);
-                    throw new Exception(error);
+                    _logger.LogCritical("Failed to create role {Role}: {Errors}", role, string.Join(", ", result.Errors.Select(e => e.Description)));
+                    throw new InvalidOperationException($"Failed to create role {role}");
                 }
                 _logger.LogInformation("Created role {Role}", role);
             }
@@ -98,8 +99,8 @@ public class DbInitializerService : IDbInitializer
 
     private async Task SeedAdminUserAsync()
     {
-        var adminEmail = "admin@example.com";
-        var adminUser = await _userManager.FindByEmailAsync(adminEmail);
+        string adminEmail = "admin@example.com";
+        ApplicationUser? adminUser = await _userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
         {
             adminUser = new ApplicationUser
@@ -110,19 +111,18 @@ public class DbInitializerService : IDbInitializer
                 CreatedAt = _timeProvider.GetUtcNow()
             };
 
-            var adminPassword = _configuration["Seed:AdminPassword"]
+            string adminPassword = _configuration["Seed:AdminPassword"]
     ?? throw new InvalidOperationException("Seed:AdminPassword must be configured.");
-            var result = await _userManager.CreateAsync(adminUser, adminPassword);
+            IdentityResult result = await _userManager.CreateAsync(adminUser, adminPassword);
             if (result.Succeeded)
             {
-                await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
+                _ = await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
                 _logger.LogInformation("Administrator user created.");
             }
             else
             {
-                var error = $"Failed to create admin user: {string.Join(", ", result.Errors.Select(e => e.Description))}";
-                _logger.LogCritical(error);
-                throw new Exception(error);
+                _logger.LogCritical("Failed to create admin user: {Errors}", string.Join(", ", result.Errors.Select(e => e.Description)));
+                throw new InvalidOperationException("Failed to create admin user");
             }
         }
     }

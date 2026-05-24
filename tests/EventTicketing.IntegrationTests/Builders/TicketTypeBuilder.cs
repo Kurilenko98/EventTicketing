@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Domain.Entities;
-using Microsoft.Extensions.Time.Testing;
 
 namespace EventTicketing.IntegrationTests.Builders;
 
@@ -10,7 +9,7 @@ public class TicketTypeBuilder
     private int _quantity = 10;
     private Guid _eventId = Guid.NewGuid();
 
-    public TicketTypeBuilder(FakeTimeProvider timeProvider) { }
+    public TicketTypeBuilder() { }
 
     public TicketTypeBuilder WithName(string name) { _name = name; return this; }
     public TicketTypeBuilder WithPrice(decimal price) { _price = price; return this; }

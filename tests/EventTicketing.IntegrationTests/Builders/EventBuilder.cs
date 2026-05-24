@@ -9,16 +9,16 @@ public class EventBuilder
     private string _description = "Test Description";
     private DateTime _startDate;
     private DateTime _endDate;
-    private string _location = "Test Location";
+    private readonly string _location = "Test Location";
     private Guid _organizerId = Guid.NewGuid();
     private DateTime _createdAt;
-    private FakeTimeProvider _timeProvider;
-    private readonly List<TicketType> _ticketTypes = new();
+    private readonly FakeTimeProvider _timeProvider;
+    private readonly List<TicketType> _ticketTypes = [];
 
     public EventBuilder(FakeTimeProvider timeProvider)
     {
         _timeProvider = timeProvider;
-        var now = timeProvider.GetUtcNow().UtcDateTime;
+        DateTime now = timeProvider.GetUtcNow().UtcDateTime;
         _startDate = now.AddDays(1);
         _endDate = now.AddDays(2);
         _createdAt = now;
@@ -31,7 +31,7 @@ public class EventBuilder
     public EventBuilder WithCreatedAt(DateTime createdAt) { _createdAt = createdAt; return this; }
     public EventBuilder WithTicketType(Action<TicketTypeBuilder> configure)
     {
-        var builder = new TicketTypeBuilder(_timeProvider);
+        TicketTypeBuilder builder = new();
         configure(builder);
         _ticketTypes.Add(builder.Build());
         return this;
@@ -39,9 +39,12 @@ public class EventBuilder
 
     public Event Build()
     {
-        var ev = new Event(_title, _description, _startDate, _endDate, _location, _organizerId, _createdAt);
-        foreach (var tt in _ticketTypes)
+        Event ev = new(_title, _description, _startDate, _endDate, _location, _organizerId, _createdAt);
+        foreach (TicketType tt in _ticketTypes)
+        {
             ev.TicketTypes.Add(tt);
+        }
+
         return ev;
     }
 }

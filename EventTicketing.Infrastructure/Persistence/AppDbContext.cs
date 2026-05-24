@@ -3,12 +3,14 @@ using EventTicketing.Application.Common.Models;
 using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Identity;
+using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence.Outbox;
+using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using NpgsqlTypes;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage;
 using System.Data;
 using System.Text.Json;
 
@@ -35,35 +37,32 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<IdempotentRequest> IdempotentRequests => Set<IdempotentRequest>();
     public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
 
-    void IApplicationDbContext.Add<T>(T entity) => base.Set<T>().Add(entity);
-    void IApplicationDbContext.Update<T>(T entity) => base.Set<T>().Update(entity);
-    void IApplicationDbContext.Remove<T>(T entity) => base.Set<T>().Remove(entity);
+    void IApplicationDbContext.Add<T>(T entity)
+    {
+        _ = base.Set<T>().Add(entity);
+    }
+
+    void IApplicationDbContext.Update<T>(T entity)
+    {
+        _ = base.Set<T>().Update(entity);
+    }
+
+    void IApplicationDbContext.Remove<T>(T entity)
+    {
+        _ = base.Set<T>().Remove(entity);
+    }
 
     public async Task<ITransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
         if (_currentTransactionWrapper is not null)
+        {
             return _currentTransactionWrapper;
+        }
 
-        var tx = await Database.BeginTransactionAsync(isolationLevel, cancellationToken);
+        IDbContextTransaction tx = await Database.BeginTransactionAsync(isolationLevel, cancellationToken);
         _currentTransactionWrapper = new EfTransaction(tx, () => _currentTransactionWrapper = null);
         return _currentTransactionWrapper;
     }
-    public override void Dispose()
-    {
-        _currentTransactionWrapper = null;
-        base.Dispose();
-    }
-
-    public override async ValueTask DisposeAsync()
-    {
-        _currentTransactionWrapper = null;
-        await base.DisposeAsync();
-    }
-
-    //public ITransaction? CurrentTransaction =>
-    //    Database.CurrentTransaction is not null
-    //        ? new EfTransaction(Database.CurrentTransaction)
-    //        : null;
 
     // ===== Переопределённые SaveChanges с Outbox =====
 
@@ -81,60 +80,71 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     private void ConvertDomainEventsToOutboxMessages()
     {
-        var domainEntities = ChangeTracker
+        List<EntityEntry<BaseEntity>> domainEntities = ChangeTracker
             .Entries<BaseEntity>()
             .Where(e => e.Entity.DomainEvents.Count > 0)
             .ToList();
 
-        foreach (var entry in domainEntities)
+        foreach (EntityEntry<BaseEntity>? entry in domainEntities)
         {
-            var events = entry.Entity.DomainEvents.ToList();
+            List<INotification> events = entry.Entity.DomainEvents.ToList();
             entry.Entity.ClearDomainEvents();
 
-            foreach (var domainEvent in events)
+            foreach (INotification? domainEvent in events)
             {
-                var now = _timeProvider.GetUtcNow();
-                var eventType = domainEvent.GetType();
-                var outboxMessage = new OutboxMessage(
+                DateTimeOffset now = _timeProvider.GetUtcNow();
+                Type eventType = domainEvent.GetType();
+                OutboxMessage outboxMessage = new(
     EventTypeRegistry.GetKey(eventType),
     JsonSerializer.Serialize(domainEvent, eventType),
     now);
 
-                OutboxMessages.Add(outboxMessage);
+                _ = OutboxMessages.Add(outboxMessage);
             }
         }
     }
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        builder.HasDefaultSchema("public");
+        _ = builder.HasDefaultSchema("public");
         base.OnModelCreating(builder);
-        builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        _ = builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
         if (!optionsBuilder.IsConfigured)
         {
-            optionsBuilder.UseNpgsql(npgsqlOptions =>
+            _ = optionsBuilder.UseNpgsql(npgsqlOptions =>
                 npgsqlOptions.EnableRetryOnFailure(
                     maxRetryCount: 3,
                     maxRetryDelay: TimeSpan.FromSeconds(10),
                     errorCodesToAdd: null));
         }
     }
-    IQueryable<T> IApplicationDbContext.Set<T>() => base.Set<T>();
-    IQueryable<T> IApplicationDbContext.Query<T>() => base.Set<T>().AsNoTracking();
+    IQueryable<T> IApplicationDbContext.Set<T>()
+    {
+        return base.Set<T>();
+    }
+
+    IQueryable<T> IApplicationDbContext.Query<T>()
+    {
+        return base.Set<T>().AsNoTracking();
+    }
 
     async Task<T?> IApplicationDbContext.FirstOrDefaultAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
-        => await query.FirstOrDefaultAsync(ct);
+    {
+        return await query.FirstOrDefaultAsync(ct);
+    }
 
     async Task<List<T>> IApplicationDbContext.ToListAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
-        => await query.ToListAsync(ct);
+    {
+        return await query.ToListAsync(ct);
+    }
 
     async Task<PaginatedList<T>> IApplicationDbContext.ToPaginatedListAsync<T>(IQueryable<T> query, int pageNumber, int pageSize, CancellationToken ct) where T : class
     {
-        var count = await query.CountAsync(ct);
-        var items = await query.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        int count = await query.CountAsync(ct);
+        List<T> items = await query.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new PaginatedList<T>(items, count, pageNumber, pageSize);
     }
 }
