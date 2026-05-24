@@ -1,7 +1,6 @@
 ﻿using EventTicketing.Application.Common.Constants;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Models;
-using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
@@ -16,6 +15,12 @@ public record GetEventsQuery(
 {
     public string CacheKey => GetBaseCacheKey();
     public TimeSpan? Expiration => TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Cache bypass for filtered queries is intentional: filtered results are
+    /// too granular and rarely repeated. Versioned cache applies only to
+    /// unfiltered paginated listings.
+    /// </summary>
     public bool BypassCache => HasFilters;
 
     private bool HasFilters =>
@@ -24,8 +29,15 @@ public record GetEventsQuery(
         ToDate.HasValue ||
         !string.IsNullOrWhiteSpace(Location);
 
-    public string GetBaseCacheKey() => $"events:list:{PageNumber}:{PageSize}";
-    public string GetVersionKey() => CacheConstants.EventsListVersionKey;
+    public string GetBaseCacheKey()
+    {
+        return $"events:list:{PageNumber}:{PageSize}";
+    }
+
+    public string GetVersionKey()
+    {
+        return CacheConstants.EventsListVersionKey;
+    }
 }
 
 
