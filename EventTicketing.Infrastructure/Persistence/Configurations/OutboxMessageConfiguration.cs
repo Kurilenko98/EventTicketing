@@ -13,7 +13,7 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.Data).IsRequired().HasColumnType("jsonb");
         builder.Property(m => m.CreatedAt).IsRequired();
         builder.Property(m => m.ProcessedAt);
-        builder.Property(m => m.Error).HasMaxLength(1000);
+        builder.Property(m => m.Error).HasMaxLength(OutboxMessage.MaxErrorLength);
         builder.Property(m => m.RetryCount).IsRequired();
         builder.Property(m => m.ProcessingStartedAt);
 

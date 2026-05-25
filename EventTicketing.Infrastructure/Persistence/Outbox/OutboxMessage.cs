@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace EventTicketing.Infrastructure.Persistence.Outbox;
+﻿namespace EventTicketing.Infrastructure.Persistence.Outbox;
 
 public class OutboxMessage
 {
@@ -11,6 +9,7 @@ public class OutboxMessage
     public DateTimeOffset? ProcessedAt { get; private set; }
     public string? Error { get; private set; }
     public int RetryCount { get; private set; }
+    public const int MaxErrorLength = 2000;
 
     public OutboxMessageStatus Status { get; private set; } = OutboxMessageStatus.Pending;
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
@@ -42,7 +41,7 @@ public class OutboxMessage
     {
         Status = OutboxMessageStatus.Pending;
         ProcessingStartedAt = null;
-        Error = Truncate(error, 2000);
+        Error = Truncate(error, MaxErrorLength);
         RetryCount++;
     }
 

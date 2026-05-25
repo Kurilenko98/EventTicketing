@@ -1,8 +1,4 @@
-﻿using EventTicketing.Application.Common.Behaviors;
-using EventTicketing.Application.Common.Interfaces;
-using EventTicketing.Application.Features.Events.Queries;
-using FluentValidation;
-using MediatR;
+﻿using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using System.Reflection;
 
