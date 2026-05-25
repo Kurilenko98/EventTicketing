@@ -104,13 +104,10 @@ namespace EventTicketing.Infrastructure
             // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
             services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
 
-            // Behaviors – порядок от внешнего к внутреннему:
-            // 1. Retry (самый внешний)
-            // 3. Валидация
-            // 4. Кэширование запросов (только для IRequest, ICachedQuery)
-            // 5. Транзакция
-            // 6. Идемпотентность (внутри транзакции, атомарно с бизнес-логикой)
-
+            // ===== CRITICAL: registration order matters for concurrency retry =====
+            // ScopedRetryBehavior must be registered BEFORE TransactionBehavior
+            // so that each retry attempt gets a fresh transaction instead of
+            // reusing a broken one (PostgreSQL aborts the entire transaction block on error).
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
