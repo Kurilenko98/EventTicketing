@@ -1,15 +1,12 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.IntegrationTests.TestServices;
 using FluentAssertions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests.Handlers;
 
@@ -45,10 +42,11 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
             db.TicketTypes.Update(ticketType);
             await db.SaveChangesAsync();
 
-            var booking = new BookingBuilder(TimeProvider.GetUtcNow())
-                .WithUserId(userId)
-                .AddItem(ticketType, 2)
-                .Build();
+            var booking = new BookingBuilder()
+    .WithCreatedAt(TimeProvider.GetUtcNow())
+    .WithUserId(userId)
+    .WithItem(ticketType, 2)
+    .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
             bookingId = booking.Id;

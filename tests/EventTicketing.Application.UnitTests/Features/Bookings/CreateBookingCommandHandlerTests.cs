@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.UnitTests.Helpers;
 using EventTicketing.Domain.Entities;
@@ -22,7 +23,13 @@ public class CreateBookingCommandHandlerTests
         _fixedNow = new DateTimeOffset(2026, 5, 20, 14, 0, 0, TimeSpan.Zero);
         _timeProviderMock.Setup(tp => tp.GetUtcNow()).Returns(_fixedNow);
 
-        _handler = new CreateBookingCommandHandler(_contextMock.Object, _timeProviderMock.Object);
+        var bookingOptions = new TestOptionsSnapshot<BookingOptions>(
+    new BookingOptions { ReservationDuration = TimeSpan.FromMinutes(10) });
+
+        _handler = new CreateBookingCommandHandler(
+            _contextMock.Object,
+            _timeProviderMock.Object,
+            bookingOptions);
     }
 
     [Fact]
@@ -53,14 +60,12 @@ public class CreateBookingCommandHandlerTests
         var command = new CreateBookingCommand(
             Guid.NewGuid(), targetEventId, foreignTicketTypeId, 1, Guid.NewGuid().ToString());
 
-        // Событие существует, но коллекция TicketTypes пуста (после фильтрации)
         var ev = TestEntityFactory.CreateWithId<Event>(targetEventId,
             "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2), "Location", Guid.NewGuid(), _fixedNow);
-        ev.TicketTypes.Clear(); // гарантируем пустую коллекцию
+        ev.TicketTypes.Clear();
 
         _contextMock.SetupAsyncQueryable(ctx => ctx.Set<Event>(), new[] { ev });
 
-        // Act & Assert
         var ex = await Assert.ThrowsAsync<EntityNotFoundException>(() =>
             _handler.Handle(command, CancellationToken.None));
         Assert.Equal(nameof(TicketType), ex.EntityName);

@@ -2,9 +2,6 @@
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Events;
 using Microsoft.Extensions.Time.Testing;
-using System;
-using System.Linq;
-using Xunit;
 
 namespace EventTicketing.Domain.UnitTests;
 
@@ -13,9 +10,17 @@ public class BookingTests
     private static string TestTicketNumber() => $"TEST-{Guid.NewGuid():N}";
     private readonly FakeTimeProvider _timeProvider;
 
+    private static readonly TimeSpan DefaultDuration = TimeSpan.FromMinutes(10);
     public BookingTests()
     {
         _timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
+    }
+    private Booking CreateTestBooking(Guid? userId = null, DateTimeOffset? createdAt = null)
+    {
+        return new Booking(
+            userId ?? Guid.NewGuid(),
+            createdAt ?? _timeProvider.GetUtcNow(),
+            DefaultDuration);
     }
 
     [Fact]
@@ -23,8 +28,8 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
-        booking.AddItem(    ticketType, 2);
+        var booking = CreateTestBooking();
+        booking.AddItem(ticketType, 2);
 
         // Act
         var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
@@ -43,7 +48,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
+        var booking = CreateTestBooking();
         booking.AddItem(ticketType, 1);
 
         _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
@@ -59,7 +64,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
+        var booking = CreateTestBooking();
         booking.AddItem(ticketType, 1);
         var numbers = Enumerable.Range(0, 1).Select(_ => TestTicketNumber()).ToList();
         booking.Confirm(_timeProvider.GetUtcNow(), numbers);
@@ -73,7 +78,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
+        var booking = CreateTestBooking();
         booking.AddItem(ticketType, 2);
 
         // Act
@@ -95,7 +100,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
+        var booking = CreateTestBooking();
         booking.AddItem(ticketType, 2);
         var numbers = Enumerable.Range(0, 2).Select(_ => TestTicketNumber()).ToList();
         booking.Confirm(_timeProvider.GetUtcNow(), numbers);
@@ -120,7 +125,7 @@ public class BookingTests
     {
         // Arrange
         var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = new Booking(Guid.NewGuid(), _timeProvider.GetUtcNow());
+        var booking = CreateTestBooking();
         booking.AddItem(ticketType, 2);
 
         var now = _timeProvider.GetUtcNow().AddMinutes(15);

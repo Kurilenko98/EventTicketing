@@ -1,8 +1,10 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Options;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
@@ -10,11 +12,15 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 {
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
-
-    public CreateBookingCommandHandler(IApplicationDbContext context, TimeProvider timeProvider)
+    private readonly IOptionsSnapshot<BookingOptions> _bookingOptions;
+    public CreateBookingCommandHandler(
+        IApplicationDbContext context,
+        TimeProvider timeProvider,
+        IOptionsSnapshot<BookingOptions> bookingOptions) // IOptionsSnapshot
     {
         _context = context;
         _timeProvider = timeProvider;
+        _bookingOptions = bookingOptions;
     }
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
@@ -37,12 +43,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
 
-        var booking = new Booking(request.UserId, _timeProvider.GetUtcNow());
+        var reservationDuration = _bookingOptions.Value.ReservationDuration;
+        var booking = new Booking(request.UserId, _timeProvider.GetUtcNow(), reservationDuration);
         booking.AddItem(ticketType, request.Quantity);
 
         _context.Add(booking);
         await _context.SaveChangesAsync(cancellationToken);
 
         return new CreateBookingResult(booking.Id, booking.ExpiresAt);
-    }
+    } 
 }

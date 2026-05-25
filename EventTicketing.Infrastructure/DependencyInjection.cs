@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
 using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
@@ -18,7 +19,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Microsoft.IdentityModel.Tokens;
 using StackExchange.Redis;
 using System.Reflection;
 using System.Text;
@@ -63,7 +63,7 @@ namespace EventTicketing.Infrastructure
             services.AddHostedService<DbInitializer>();
             services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
             services.AddScoped<IBookingExpiryService, BookingExpiryService>();
-
+            services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
             services.Configure<RedisOptions>(options =>
             {
                 var instanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";

@@ -1,13 +1,9 @@
-﻿using EventTicketing.Application.Common.Models;
-using EventTicketing.Application.Features.Bookings.Queries;
-using EventTicketing.Domain.Entities;
+﻿using EventTicketing.Application.Features.Bookings.Queries;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.IntegrationTests.Contracts;
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -35,9 +31,10 @@ public class BookingPaginationTests : IntegrationTestBase
             // Создаём 5 бронирований для пользователя
             for (int i = 0; i < 5; i++)
             {
-                var booking = new BookingBuilder(TimeProvider.GetUtcNow())
+                var booking = new BookingBuilder()
+                    .WithCreatedAt(TimeProvider.GetUtcNow())
                     .WithUserId(userId)
-                    .AddItem(ev.TicketTypes.First(), 1)  // передаём объект TicketType
+                    .WithItem(ev.TicketTypes.First(), 1)  // передаём объект TicketType
                     .Build();
                 db.Bookings.Add(booking);
             }

@@ -9,7 +9,6 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests.Handlers;
 
@@ -40,10 +39,11 @@ public class ConfirmBookingCommandHandlerIntegrationTests : IntegrationTestBase
             await db.SaveChangesAsync();
             ticketType = ev.TicketTypes.First();
 
-            var booking = new BookingBuilder(TimeProvider.GetUtcNow())
-                .WithUserId(userId)
-                .AddItem(ticketType, 2)
-                .Build();
+            var booking = new BookingBuilder()
+    .WithCreatedAt(TimeProvider.GetUtcNow())
+    .WithUserId(userId)
+    .WithItem(ticketType, 2)
+    .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
             bookingId = booking.Id;

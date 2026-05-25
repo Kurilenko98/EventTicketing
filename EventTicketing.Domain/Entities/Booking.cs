@@ -14,13 +14,13 @@ namespace EventTicketing.Domain.Entities
         public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
         public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
 
-        public Booking(Guid userId, DateTimeOffset createdAt)
+        public Booking(Guid userId, DateTimeOffset createdAt, TimeSpan reservationDuration)
         {
             Id = Guid.NewGuid();
             UserId = userId;
             Status = BookingStatus.Pending;
             CreatedAt = createdAt;
-            ExpiresAt = createdAt.AddMinutes(10);
+            ExpiresAt = createdAt.Add(reservationDuration);
         }
 
         private Booking() { }

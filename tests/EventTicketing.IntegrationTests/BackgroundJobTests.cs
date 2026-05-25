@@ -1,13 +1,9 @@
-﻿using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Enums;
+﻿using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using FluentAssertions;
-using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -37,10 +33,11 @@ public class BackgroundJobTests : IntegrationTestBase
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
             tt!.TryReserve(2);
-            var booking = new BookingBuilder(TimeProvider.GetUtcNow())
-                .WithUserId(userId)
-                .AddItem(tt, 2)
-                .Build();
+            var booking = new BookingBuilder()
+    .WithCreatedAt(TimeProvider.GetUtcNow())
+    .WithUserId(userId)
+    .WithItem(tt, 2)
+    .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
             return booking.Id;
@@ -80,9 +77,10 @@ public class BackgroundJobTests : IntegrationTestBase
         {
             var tt = await db.TicketTypes.FindAsync(ticketTypeId);
             tt!.TryReserve(1);
-            var booking = new BookingBuilder(TimeProvider.GetUtcNow())
+            var booking = new BookingBuilder()
                 .WithUserId(Guid.NewGuid())
-                .AddItem(tt, 1)
+                .WithCreatedAt(TimeProvider.GetUtcNow())
+                .WithItem(tt, 1)
                 .Build();
             db.Bookings.Add(booking);
             await db.SaveChangesAsync();
