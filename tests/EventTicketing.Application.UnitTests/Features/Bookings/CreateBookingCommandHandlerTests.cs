@@ -4,7 +4,6 @@ using EventTicketing.Application.UnitTests.Helpers;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using Moq;
-using Xunit;
 
 namespace EventTicketing.Application.UnitTests.Features.Bookings;
 
@@ -46,27 +45,24 @@ public class CreateBookingCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldThrowBusinessRuleViolationException_WhenTicketTypeBelongsToAnotherEvent()
+    public async Task Handle_WhenTicketTypeDoesNotBelongToEvent_ThrowsEntityNotFoundException()
     {
+        // Arrange
         var targetEventId = Guid.NewGuid();
-        var foreignEventId = Guid.NewGuid();
-        var ticketTypeId = Guid.NewGuid();
+        var foreignTicketTypeId = Guid.NewGuid();
+        var command = new CreateBookingCommand(
+            Guid.NewGuid(), targetEventId, foreignTicketTypeId, 1, Guid.NewGuid().ToString());
 
-        var command = new CreateBookingCommand(Guid.NewGuid(), targetEventId, ticketTypeId, 1, Guid.NewGuid().ToString());
+        // Событие существует, но коллекция TicketTypes пуста (после фильтрации)
+        var ev = TestEntityFactory.CreateWithId<Event>(targetEventId,
+            "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2), "Location", Guid.NewGuid(), _fixedNow);
+        ev.TicketTypes.Clear(); // гарантируем пустую коллекцию
 
-        var targetEvent = TestEntityFactory.CreateWithId<Event>(targetEventId,
-            "Target Event", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
-            "Location", Guid.NewGuid(), _fixedNow);
+        _contextMock.SetupAsyncQueryable(ctx => ctx.Set<Event>(), new[] { ev });
 
-        var ticketType = TestEntityFactory.CreateWithId<TicketType>(ticketTypeId,
-            "VIP", 100.0m, 50, foreignEventId);
-
-        _contextMock.SetupAsyncQueryable(ctx => ctx.Set<Event>(), new[] { targetEvent });
-        _contextMock.SetupAsyncQueryable(ctx => ctx.Set<TicketType>(), new[] { ticketType });
-
-        var ex = await Assert.ThrowsAsync<BusinessRuleViolationException>(() =>
+        // Act & Assert
+        var ex = await Assert.ThrowsAsync<EntityNotFoundException>(() =>
             _handler.Handle(command, CancellationToken.None));
-
-        Assert.Equal("Ticket type does not belong to the specified event.", ex.Message);
+        Assert.Equal(nameof(TicketType), ex.EntityName);
     }
 }

@@ -1,6 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -20,22 +19,20 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
 
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
     {
+        // Загружаем агрегат Event и фильтруем TicketTypes на уровне БД за один раундтрип
         var ev = await _context.Set<Event>()
+            .Include(e => e.TicketTypes.Where(tt => tt.Id == request.TicketTypeId))
             .FirstOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
+
         if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.EventId);
 
         ev.EnsureIsUpcoming(_timeProvider.GetUtcNow());
 
-        // 1. Проверяем существование TicketType
-        var ticketType = await _context.Set<TicketType>()
-            .FirstOrDefaultAsync(tt => tt.Id == request.TicketTypeId, cancellationToken);
+        var ticketType = ev.TicketTypes.FirstOrDefault();
+
         if (ticketType is null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
-
-        // 2. Проверяем бизнес-инвариант принадлежности к событию
-        if (ticketType.EventId != request.EventId)
-            throw new BusinessRuleViolationException("Ticket type does not belong to the specified event.");
 
         if (!ticketType.TryReserve(request.Quantity))
             throw new BusinessRuleViolationException("Not enough tickets available");
