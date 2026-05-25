@@ -55,9 +55,9 @@ public class CachingTests : IntegrationTestBase
             ev.StartDate,
             ev.EndDate,
             ev.Location,
-            new List<TicketTypeUpdateInput>
+            new List<TicketTypeCommandInput>
             {
-                new TicketTypeUpdateInput(ticketType.Id, "VIP", 200, 5)
+                new TicketTypeCommandInput(ticketType.Id, "VIP", 200, 5)
             });
 
         var updateResponse = await Client.PutWithIdempotencyAsync(
@@ -117,9 +117,9 @@ public class CachingTests : IntegrationTestBase
         var updateCommand = new UpdateEventCommand(
             eventId, "Updated Title", "Updated Description",
             DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Updated Location",
-            new List<TicketTypeUpdateInput>
+            new List<TicketTypeCommandInput>
             {
-                new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 5)
+                new TicketTypeCommandInput(ticketTypeId, "Standard", 100, 5)
             });
 
         var updateResponse = await Client.PutWithIdempotencyAsync(
@@ -147,9 +147,9 @@ public class CachingTests : IntegrationTestBase
 
         var updateCommand = new UpdateEventCommand(
             eventId, "Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
-            new List<TicketTypeUpdateInput>
+            new List<TicketTypeCommandInput>
             {
-                new TicketTypeUpdateInput(null, "NewType", 50, 10)
+                new TicketTypeCommandInput(null, "NewType", 50, 10)
             });
         var updateResponse = await Client.PutWithIdempotencyAsync(
             $"/api/events/{eventId}",
@@ -174,9 +174,9 @@ public class CachingTests : IntegrationTestBase
 
         var updateCommand = new UpdateEventCommand(
             eventId, "New Title", "Desc", DateTime.UtcNow.AddDays(1), DateTime.UtcNow.AddDays(2), "Loc",
-            new List<TicketTypeUpdateInput>
+            new List<TicketTypeCommandInput>
             {
-                new TicketTypeUpdateInput(ticketTypeId, "Standard", 100, 15)
+                new TicketTypeCommandInput(ticketTypeId, "Standard", 100, 15)
             });
 
         var updateResponse = await Client.PutWithIdempotencyAsync(

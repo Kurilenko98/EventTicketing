@@ -2,10 +2,10 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Events.Commands;
 using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Presentation.Models.Requests;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using EventTicketing.Presentation.Models.Requests;
 
 namespace EventTicketing.Presentation.Controllers;
 
@@ -75,10 +75,19 @@ public class EventsController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Roles = "Admin,Organizer")]
-    public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventCommand command)
+    public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventRequest request)
     {
-        if (id != command.Id)
-            return BadRequest("ID mismatch");
+        var command = new UpdateEventCommand(
+            id,
+            request.Title,
+            request.Description,
+            request.StartDate,
+            request.EndDate,
+            request.Location,
+            request.TicketTypes
+                .Select(t => new TicketTypeCommandInput(t.Id, t.Name, t.Price, t.Quantity))
+                .ToList());
+
         await _mediator.Send(command);
         return NoContent();
     }

@@ -1,6 +1,5 @@
 ﻿using EventTicketing.Application.Features.Events.Commands;
 using FluentAssertions;
-using Xunit;
 
 namespace EventTicketing.Application.UnitTests.Validators;
 
@@ -18,7 +17,7 @@ public class UpdateEventCommandValidatorTests
             DateTime.UtcNow.AddDays(1),
             DateTime.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeUpdateInput> { new TicketTypeUpdateInput(Guid.NewGuid(), "Type", 100, 10) });
+            new List<TicketTypeCommandInput> { new TicketTypeCommandInput(Guid.NewGuid(), "Type", 100, 10) });
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -34,7 +33,7 @@ public class UpdateEventCommandValidatorTests
             DateTime.UtcNow.AddDays(1),
             DateTime.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeUpdateInput>());
+            new List<TicketTypeCommandInput>());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeFalse();

@@ -24,15 +24,6 @@ public class ConfirmBookingCommandValidatorTests
         result.Errors.Should().Contain(e => e.PropertyName == "BookingId");
     }
 
-    //[Fact]
-    //public void Should_HaveError_WhenUserIdEmpty()
-    //{
-    //    var command = new ConfirmBookingCommand(Guid.NewGuid(), Guid.Empty.ToString());
-    //    var result = _validator.Validate(command);
-    //    result.IsValid.Should().BeFalse();
-    //    result.Errors.Should().Contain(e => e.PropertyName == "UserId");
-    //}
-
     [Fact]
     public void Should_HaveError_WhenIdempotencyKeyEmpty()
     {
