@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Events;
+using EventTicketing.Domain.Exceptions;
 
 namespace EventTicketing.Domain.Entities
 {
@@ -107,6 +108,11 @@ namespace EventTicketing.Domain.Entities
                     Tickets.Add(new Ticket(ticketNumbers[index++], Id, item.TicketTypeId));
                 }
             }
+        }
+        public void EnsureCanBeManagedBy(Guid userId, bool isAdmin)
+        {
+            if (UserId != userId && !isAdmin)
+                throw new UnauthorizedDomainException("You do not have permission to manage this booking.");
         }
     }
 

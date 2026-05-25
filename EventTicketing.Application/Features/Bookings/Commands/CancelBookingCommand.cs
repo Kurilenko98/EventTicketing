@@ -5,8 +5,7 @@ namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record CancelBookingCommand(
     Guid BookingId,
-    Guid UserId,
     string IdempotencyKey
 ) : IRequest<Unit>, IIdempotentCommand,
-    IConcurrentCommand, ITransactionalCommand, IUserRequest;
+    IConcurrentCommand, ITransactionalCommand;
 }

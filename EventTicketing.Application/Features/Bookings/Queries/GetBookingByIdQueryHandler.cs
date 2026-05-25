@@ -1,7 +1,7 @@
-﻿using EventTicketing.Application.Common.Exceptions;
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
+using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,14 +26,12 @@ public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, B
             .Include(b => b.Tickets)
             .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
 
-        var currentUserId = _currentUserService.GetRequiredUserId();
-        var isAdmin = _currentUserService.IsInRole(Roles.Admin);
+        if (booking == null)
+            throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
-        // Унификация отказа: нет в БД или нет прав → 404
-        if (booking == null || (booking.UserId != currentUserId && !isAdmin))
-        {
-            throw new ResourceNotFoundException(nameof(Booking), request.BookingId);
-        }
+        booking.EnsureCanBeManagedBy(
+            _currentUserService.GetRequiredUserId(),
+            _currentUserService.IsInRole(Roles.Admin));
 
         return new BookingDto(
             booking.Id,

@@ -1,6 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
@@ -9,7 +8,6 @@ using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests.Handlers;
 
@@ -43,7 +41,7 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 3, Guid.NewGuid().ToString());
+        var command = new CreateBookingCommand( eventId, ticketTypeId, 3, Guid.NewGuid().ToString());
 
         CreateBookingResult result;
         using (var actScope = Factory.Services.CreateScope())
@@ -95,7 +93,7 @@ public class CreateBookingCommandHandlerIntegrationTests : IntegrationTestBase
             ticketTypeId = ev.TicketTypes.First().Id;
         }
 
-        var command = new CreateBookingCommand(userId, eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
+        var command = new CreateBookingCommand( eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
 
         using (var actScope = Factory.Services.CreateScope())
         {

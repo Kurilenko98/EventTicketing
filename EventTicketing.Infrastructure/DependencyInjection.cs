@@ -106,14 +106,12 @@ namespace EventTicketing.Infrastructure
 
             // Behaviors – порядок от внешнего к внутреннему:
             // 1. Retry (самый внешний)
-            // 2. Авторизация
             // 3. Валидация
             // 4. Кэширование запросов (только для IRequest, ICachedQuery)
             // 5. Транзакция
             // 6. Идемпотентность (внутри транзакции, атомарно с бизнес-логикой)
 
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuthorizationBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));

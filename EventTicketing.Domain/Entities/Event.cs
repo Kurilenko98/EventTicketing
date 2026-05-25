@@ -85,4 +85,9 @@ public class Event : BaseEntity
             throw new BusinessRuleViolationException("Cannot book tickets for past events.");
         }
     }
+    public void EnsureCanBeModifiedBy(Guid userId, bool isAdmin)
+    {
+        if (OrganizerId != userId && !isAdmin)
+            throw new UnauthorizedDomainException("Only the organizer or admin can modify this event.");
+    }
 }

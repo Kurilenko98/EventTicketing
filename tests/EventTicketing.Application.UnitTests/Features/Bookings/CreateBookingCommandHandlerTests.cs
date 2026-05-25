@@ -12,6 +12,7 @@ public class CreateBookingCommandHandlerTests
 {
     private readonly Mock<IApplicationDbContext> _contextMock;
     private readonly Mock<TimeProvider> _timeProviderMock;
+    private readonly Mock<ICurrentUserService> _currentUserServiceMock;
     private readonly CreateBookingCommandHandler _handler;
     private readonly DateTimeOffset _fixedNow;
 
@@ -19,24 +20,28 @@ public class CreateBookingCommandHandlerTests
     {
         _contextMock = new Mock<IApplicationDbContext>();
         _timeProviderMock = new Mock<TimeProvider>();
+        _currentUserServiceMock = new Mock<ICurrentUserService>();
 
         _fixedNow = new DateTimeOffset(2026, 5, 20, 14, 0, 0, TimeSpan.Zero);
         _timeProviderMock.Setup(tp => tp.GetUtcNow()).Returns(_fixedNow);
+        _currentUserServiceMock.Setup(c => c.GetRequiredUserId()).Returns(Guid.NewGuid());
 
         var bookingOptions = new TestOptionsSnapshot<BookingOptions>(
-    new BookingOptions { ReservationDuration = TimeSpan.FromMinutes(10) });
+            new BookingOptions { ReservationDuration = TimeSpan.FromMinutes(10) });
 
         _handler = new CreateBookingCommandHandler(
             _contextMock.Object,
             _timeProviderMock.Object,
-            bookingOptions);
+            bookingOptions,
+            _currentUserServiceMock.Object);
     }
 
+    // Тесты теперь создают команды без UserId
     [Fact]
     public async Task Handle_ShouldThrowEntityNotFoundException_WhenTicketTypeDoesNotExist()
     {
         var eventId = Guid.NewGuid();
-        var command = new CreateBookingCommand(Guid.NewGuid(), eventId, Guid.NewGuid(), 1, Guid.NewGuid().ToString());
+        var command = new CreateBookingCommand(eventId, Guid.NewGuid(), 1, Guid.NewGuid().ToString());
 
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Test Event", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
@@ -47,18 +52,15 @@ public class CreateBookingCommandHandlerTests
 
         var ex = await Assert.ThrowsAsync<EntityNotFoundException>(() =>
             _handler.Handle(command, CancellationToken.None));
-
         Assert.Equal(nameof(TicketType), ex.EntityName);
     }
 
     [Fact]
     public async Task Handle_WhenTicketTypeDoesNotBelongToEvent_ThrowsEntityNotFoundException()
     {
-        // Arrange
         var targetEventId = Guid.NewGuid();
         var foreignTicketTypeId = Guid.NewGuid();
-        var command = new CreateBookingCommand(
-            Guid.NewGuid(), targetEventId, foreignTicketTypeId, 1, Guid.NewGuid().ToString());
+        var command = new CreateBookingCommand(targetEventId, foreignTicketTypeId, 1, Guid.NewGuid().ToString());
 
         var ev = TestEntityFactory.CreateWithId<Event>(targetEventId,
             "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2), "Location", Guid.NewGuid(), _fixedNow);

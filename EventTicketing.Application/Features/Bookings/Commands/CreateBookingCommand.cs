@@ -4,13 +4,12 @@ using MediatR;
 namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record CreateBookingCommand(
-    Guid UserId,
     Guid EventId,
     Guid TicketTypeId,
     int Quantity,
     string IdempotencyKey
 ) : IRequest<CreateBookingResult>, IIdempotentCommand<CreateBookingResult>,
-    IConcurrentCommand, ITransactionalCommand, IUserRequest;
+    IConcurrentCommand, ITransactionalCommand;
 
     /// <summary>
     /// Result returned after successfully reserving tickets.

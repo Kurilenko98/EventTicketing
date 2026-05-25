@@ -2,10 +2,6 @@
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using FluentAssertions;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using Xunit;
 
 namespace EventTicketing.Domain.UnitTests;
 
@@ -135,5 +131,22 @@ public class EventTests
 
         var removedIds = ev.UpdateTicketTypes(inputs);
         removedIds.Should().BeEmpty();
+    }
+    [Fact]
+    public void EnsureCanBeModifiedBy_OwnerOrAdmin_DoesNotThrow()
+    {
+        var ev = CreateEvent();
+        var ownerId = ev.OrganizerId;
+        // Владелец
+        ev.EnsureCanBeModifiedBy(ownerId, false);
+        // Админ
+        ev.EnsureCanBeModifiedBy(Guid.NewGuid(), true);
+    }
+
+    [Fact]
+    public void EnsureCanBeModifiedBy_NonOwnerNonAdmin_ThrowsUnauthorized()
+    {
+        var ev = CreateEvent();
+        Assert.Throws<UnauthorizedDomainException>(() => ev.EnsureCanBeModifiedBy(Guid.NewGuid(), false));
     }
 }

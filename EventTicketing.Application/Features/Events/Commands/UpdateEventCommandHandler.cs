@@ -26,14 +26,15 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
             .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken)
             ?? throw new EntityNotFoundException(nameof(Event), request.Id);
 
-        if (ev.OrganizerId != _currentUserService.UserId && !_currentUserService.IsInRole(Roles.Admin))
-            throw new UnauthorizedDomainException("You do not have permission to update this event.");
+        ev.EnsureCanBeModifiedBy(
+            _currentUserService.GetRequiredUserId(),
+            _currentUserService.IsInRole(Roles.Admin));
 
         ev.UpdateDetails(request.Title, request.Description, request.StartDate, request.EndDate, request.Location);
 
         var ticketTypeInfos = request.TicketTypes
-    .Select(t => new TicketTypeInfo(t.Id, t.Name, t.Price, t.Quantity))
-    .ToList();
+            .Select(t => new TicketTypeInfo(t.Id, t.Name, t.Price, t.Quantity))
+            .ToList();
 
         var removedIds = ev.UpdateTicketTypes(ticketTypeInfos);
 

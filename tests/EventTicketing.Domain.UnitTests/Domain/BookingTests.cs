@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Events;
+using EventTicketing.Domain.Exceptions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace EventTicketing.Domain.UnitTests;
@@ -145,5 +146,20 @@ public class BookingTests
         Assert.Single(expireEvent.Items);
         Assert.Equal(ticketType.Id, expireEvent.Items.First().TicketTypeId);
         Assert.Equal(2, expireEvent.Items.First().Quantity);
+    }
+    [Fact]
+    public void EnsureCanBeManagedBy_OwnerOrAdmin_DoesNotThrow()
+    {
+        var booking = CreateTestBooking();
+        var ownerId = booking.UserId;
+        booking.EnsureCanBeManagedBy(ownerId, false);
+        booking.EnsureCanBeManagedBy(Guid.NewGuid(), true);
+    }
+
+    [Fact]
+    public void EnsureCanBeManagedBy_NonOwnerNonAdmin_ThrowsUnauthorized()
+    {
+        var booking = CreateTestBooking();
+        Assert.Throws<UnauthorizedDomainException>(() => booking.EnsureCanBeManagedBy(Guid.NewGuid(), false));
     }
 }

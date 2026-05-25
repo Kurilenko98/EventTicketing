@@ -1,8 +1,6 @@
-﻿using EventTicketing.Application.Common.Interfaces;
-using EventTicketing.Application.Common.Models;
+﻿using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.Features.Bookings.Queries;
-using EventTicketing.Domain.Constants;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,13 +16,11 @@ namespace EventTicketing.Presentation.Controllers
     public class BookingsController : ControllerBase
     {
         private readonly IMediator _mediator;
-        private readonly ICurrentUserService _currentUserService;
 
         /// <summary>Initializes a new instance of the <see cref="BookingsController"/> class.</summary>
-        public BookingsController(IMediator mediator, ICurrentUserService currentUserService)
+        public BookingsController(IMediator mediator)
         {
             _mediator = mediator;
-            _currentUserService = currentUserService;
         }
 
         /// <summary>
@@ -33,9 +29,8 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost]
         public async Task<ActionResult<CreateBookingResult>> CreateBooking([FromBody] CreateBookingRequest request, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
-            var userId = _currentUserService.GetRequiredUserId();
             var command = new CreateBookingCommand(
-                userId, request.EventId, request.TicketTypeId, request.Quantity,
+                request.EventId, request.TicketTypeId, request.Quantity,
                 idempotencyKey ?? string.Empty);
             var result = await _mediator.Send(command);
             return CreatedAtAction(nameof(GetBookingById), new { id = result.BookingId }, result);
@@ -47,8 +42,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost("{id}/confirm")]
         public async Task<ActionResult<ConfirmBookingResult>> ConfirmBooking(Guid id, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
-            var userId = _currentUserService.GetRequiredUserId();
-            var result = await _mediator.Send(new ConfirmBookingCommand(id, userId, idempotencyKey ?? string.Empty));
+            var result = await _mediator.Send(new ConfirmBookingCommand(id, idempotencyKey ?? string.Empty));
             return Ok(result);
         }
 
@@ -58,8 +52,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpPost("{id}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid id, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
         {
-            var userId = _currentUserService.GetRequiredUserId();
-            await _mediator.Send(new CancelBookingCommand(id, userId, idempotencyKey ?? string.Empty));
+            await _mediator.Send(new CancelBookingCommand(id, idempotencyKey ?? string.Empty));
             return NoContent();
         }
 
@@ -77,32 +70,15 @@ namespace EventTicketing.Presentation.Controllers
         /// Get all bookings of the currently authenticated user.
         /// </summary>
         [HttpGet]
-        public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetMyBookings(
-    [FromQuery] int pageNumber = 1,
-    [FromQuery] int pageSize = 20)
+        public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetMyBookings([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
         {
-            var userId = _currentUserService.GetRequiredUserId();
-            var result = await _mediator.Send(new GetUserBookingsQuery(userId, pageNumber, pageSize));
+            var result = await _mediator.Send(new GetMyBookingsQuery(pageNumber, pageSize));
             return Ok(result);
         }
 
         /// <summary>
-        /// Get bookings of a specific user (Admin only, or the user themselves).
+        /// Request body for creating a new booking.
         /// </summary>
-        [HttpGet("user/{userId}")]
-        public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetUserBookings(
-    Guid userId,
-    [FromQuery] int pageNumber = 1,
-    [FromQuery] int pageSize = 20)
-        {
-            // AuthorizationBehavior выполнит проверку прав автоматически
-            var result = await _mediator.Send(new GetUserBookingsQuery(userId, pageNumber, pageSize));
-            return Ok(result);
-        }
+        public record CreateBookingRequest(Guid EventId, Guid TicketTypeId, int Quantity);
     }
-
-    /// <summary>
-    /// Request body for creating a new booking.
-    /// </summary>
-    public record CreateBookingRequest(Guid EventId, Guid TicketTypeId, int Quantity);
 }

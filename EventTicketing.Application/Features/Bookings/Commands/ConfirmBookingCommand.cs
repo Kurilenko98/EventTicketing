@@ -5,10 +5,9 @@ namespace EventTicketing.Application.Features.Bookings.Commands
 {
     public record ConfirmBookingCommand(
     Guid BookingId,
-    Guid UserId,
     string IdempotencyKey
 ) : IRequest<ConfirmBookingResult>, IIdempotentCommand<ConfirmBookingResult>,
-    IConcurrentCommand, ITransactionalCommand, IUserRequest;
+    IConcurrentCommand, ITransactionalCommand;
 
     /// <summary>
     /// Result returned after confirming a booking.

@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Exceptions;
@@ -12,15 +13,18 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
     private readonly IApplicationDbContext _context;
     private readonly TimeProvider _timeProvider;
     private readonly ITicketNumberGenerator _ticketNumberGenerator;
+    private readonly ICurrentUserService _currentUserService;
 
     public ConfirmBookingCommandHandler(
         IApplicationDbContext context,
         TimeProvider timeProvider,
-        ITicketNumberGenerator ticketNumberGenerator)
+        ITicketNumberGenerator ticketNumberGenerator,
+        ICurrentUserService currentUserService)
     {
         _context = context;
         _timeProvider = timeProvider;
         _ticketNumberGenerator = ticketNumberGenerator;
+        _currentUserService = currentUserService;
     }
 
     public async Task<ConfirmBookingResult> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
@@ -33,8 +37,9 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
         if (booking == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
-        if (booking.UserId != request.UserId)
-            throw new UnauthorizedDomainException("You are not the owner of this booking.");
+        booking.EnsureCanBeManagedBy(
+            _currentUserService.GetRequiredUserId(),
+            _currentUserService.IsInRole(Roles.Admin));
 
         if (booking.Status == BookingStatus.Confirmed)
         {

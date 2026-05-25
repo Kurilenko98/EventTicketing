@@ -1,6 +1,6 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -10,12 +10,14 @@ namespace EventTicketing.Application.Features.Bookings.Commands;
 public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand, Unit>
 {
     private readonly IApplicationDbContext _context;
-    private readonly IMediator _mediator;
+    private readonly ICurrentUserService _currentUserService;
 
-    public CancelBookingCommandHandler(IApplicationDbContext context, IMediator mediator)
+    public CancelBookingCommandHandler(
+        IApplicationDbContext context,
+        ICurrentUserService currentUserService)
     {
         _context = context;
-        _mediator = mediator;
+        _currentUserService = currentUserService;
     }
 
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -29,8 +31,9 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         if (booking == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
-        if (booking.UserId != request.UserId)
-            throw new UnauthorizedDomainException("You are not the owner of this booking.");
+        booking.EnsureCanBeManagedBy(
+            _currentUserService.GetRequiredUserId(),
+            _currentUserService.IsInRole(Roles.Admin));
 
         foreach (var item in booking.Items)
         {

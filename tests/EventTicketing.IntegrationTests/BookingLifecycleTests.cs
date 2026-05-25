@@ -1,16 +1,14 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
-using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.IntegrationTests.Helpers;
-using EventTicketing.Presentation.Controllers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
-using Xunit;
+using static EventTicketing.Presentation.Controllers.BookingsController;
 
 namespace EventTicketing.IntegrationTests;
 

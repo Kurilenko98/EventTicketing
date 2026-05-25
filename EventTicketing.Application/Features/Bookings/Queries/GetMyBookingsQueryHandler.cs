@@ -5,17 +5,22 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Queries;
 
-public class GetUserBookingsQueryHandler : IRequestHandler<GetUserBookingsQuery, PaginatedList<BookingSummaryDto>>
+public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, PaginatedList<BookingSummaryDto>>
 {
     private readonly IApplicationDbContext _context;
+    private readonly ICurrentUserService _currentUserService;
 
-    public GetUserBookingsQueryHandler(IApplicationDbContext context) => _context = context;
-
-    public async Task<PaginatedList<BookingSummaryDto>> Handle(
-        GetUserBookingsQuery request, CancellationToken cancellationToken)
+    public GetMyBookingsQueryHandler(IApplicationDbContext context, ICurrentUserService currentUserService)
     {
+        _context = context;
+        _currentUserService = currentUserService;
+    }
+
+    public async Task<PaginatedList<BookingSummaryDto>> Handle(GetMyBookingsQuery request, CancellationToken cancellationToken)
+    {
+        var userId = _currentUserService.GetRequiredUserId();
         var query = _context.Query<Booking>()
-            .Where(b => b.UserId == request.UserId)
+            .Where(b => b.UserId == userId)
             .OrderByDescending(b => b.CreatedAt);
 
         var projected = query.Select(b => new BookingSummaryDto(

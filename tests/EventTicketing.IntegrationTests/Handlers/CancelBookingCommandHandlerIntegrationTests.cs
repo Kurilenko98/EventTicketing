@@ -52,7 +52,7 @@ public class CancelBookingCommandHandlerIntegrationTests : IntegrationTestBase
             bookingId = booking.Id;
         }
 
-        var command = new CancelBookingCommand(bookingId, userId, Guid.NewGuid().ToString());
+        var command = new CancelBookingCommand(bookingId, Guid.NewGuid().ToString());
 
         using (var actScope = Factory.Services.CreateScope())
         {

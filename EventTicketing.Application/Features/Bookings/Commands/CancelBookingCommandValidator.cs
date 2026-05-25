@@ -8,7 +8,6 @@ namespace EventTicketing.Application.Features.Bookings.Commands
         public CancelBookingCommandValidator()
         {
             RuleFor(x => x.BookingId).NotEmpty();
-            RuleFor(x => x.UserId).NotEmpty();
             RuleFor(x => x.IdempotencyKey).MustBeValidIdempotencyKey();
         }
     }
