@@ -1,33 +1,31 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
 public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand, Unit>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IBookingRepository _bookingRepo;
+    private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
 
     public CancelBookingCommandHandler(
-        IApplicationDbContext context,
+        IBookingRepository bookingRepo,
+        IUnitOfWork uow,
         ICurrentUserService currentUserService)
     {
-        _context = context;
+        _bookingRepo = bookingRepo;
+        _uow = uow;
         _currentUserService = currentUserService;
     }
 
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
     {
-        var booking = await _context.Set<Booking>()
-            .Include(b => b.Items)
-                .ThenInclude(i => i.TicketType)
-            .Include(b => b.Tickets)
-            .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
-
+        var booking = await _bookingRepo.GetByIdWithItemsAsync(request.BookingId, cancellationToken);
         if (booking == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
@@ -38,12 +36,12 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         foreach (var item in booking.Items)
         {
             var tt = item.TicketType
-                ?? throw new InvalidOperationException($"TicketType {item.TicketTypeId} was unexpectedly missing from the loaded graph.");
+                ?? throw new InvalidOperationException($"TicketType {item.TicketTypeId} was unexpectedly missing.");
             tt.Release(item.Quantity);
         }
 
         booking.Cancel();
-        await _context.SaveChangesAsync(cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }
 }

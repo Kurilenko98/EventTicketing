@@ -8,4 +8,6 @@ public interface IEventRepository
     Task<Event?> GetByIdWithTicketTypesAsync(Guid id, CancellationToken ct = default);
     void Add(Event ev);
     void Remove(Event ev);
+    Task<bool> HasBookingsAsync(Guid eventId, CancellationToken ct = default);
+    Task<bool> AnyTicketTypeHasBookingsAsync(IEnumerable<Guid> ticketTypeIds, CancellationToken ct = default);
 }

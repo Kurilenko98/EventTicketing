@@ -1,27 +1,30 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
 public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingCommand, ConfirmBookingResult>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IBookingRepository _bookingRepo;
+    private readonly IUnitOfWork _uow;
     private readonly TimeProvider _timeProvider;
     private readonly ITicketNumberGenerator _ticketNumberGenerator;
     private readonly ICurrentUserService _currentUserService;
 
     public ConfirmBookingCommandHandler(
-        IApplicationDbContext context,
+        IBookingRepository bookingRepo,
+        IUnitOfWork uow,
         TimeProvider timeProvider,
         ITicketNumberGenerator ticketNumberGenerator,
         ICurrentUserService currentUserService)
     {
-        _context = context;
+        _bookingRepo = bookingRepo;
+        _uow = uow;
         _timeProvider = timeProvider;
         _ticketNumberGenerator = ticketNumberGenerator;
         _currentUserService = currentUserService;
@@ -29,11 +32,7 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
     public async Task<ConfirmBookingResult> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
     {
-        var booking = await _context.Set<Booking>()
-            .Include(b => b.Items)
-            .Include(b => b.Tickets)
-            .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
-
+        var booking = await _bookingRepo.GetByIdWithItemsAsync(request.BookingId, cancellationToken);
         if (booking == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
@@ -54,16 +53,8 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             .ToList();
 
         booking.Confirm(now, ticketNumbers);
-
-        // EF Core marks tickets with client-generated Guid keys as Modified instead of Added
-        // when they are added to a tracked aggregate's navigation collection.
-        // Explicit Add is required to force INSERT statements.
-        foreach (var ticket in booking.Tickets)
-        {
-            _context.Add(ticket);
-        }
-
-        await _context.SaveChangesAsync(cancellationToken);
+        // EF Core отследит новые Ticket в коллекции booking.Tickets и сгенерирует INSERT
+        await _uow.SaveChangesAsync(cancellationToken);
 
         var confirmedTicketNumbers = booking.Tickets.Select(t => t.TicketNumber).ToList();
         return new ConfirmBookingResult(confirmedTicketNumbers);

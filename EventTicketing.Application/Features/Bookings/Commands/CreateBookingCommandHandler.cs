@@ -1,27 +1,33 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
 public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand, CreateBookingResult>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IEventRepository _eventRepo;
+    private readonly IBookingRepository _bookingRepo;
+    private readonly IUnitOfWork _uow;
     private readonly TimeProvider _timeProvider;
     private readonly IOptionsSnapshot<BookingOptions> _bookingOptions;
     private readonly ICurrentUserService _currentUserService;
 
     public CreateBookingCommandHandler(
-        IApplicationDbContext context,
+        IEventRepository eventRepo,
+        IBookingRepository bookingRepo,
+        IUnitOfWork uow,
         TimeProvider timeProvider,
         IOptionsSnapshot<BookingOptions> bookingOptions,
         ICurrentUserService currentUserService)
     {
-        _context = context;
+        _eventRepo = eventRepo;
+        _bookingRepo = bookingRepo;
+        _uow = uow;
         _timeProvider = timeProvider;
         _bookingOptions = bookingOptions;
         _currentUserService = currentUserService;
@@ -31,16 +37,13 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     {
         var userId = _currentUserService.GetRequiredUserId();
 
-        var ev = await _context.Set<Event>()
-            .Include(e => e.TicketTypes.Where(tt => tt.Id == request.TicketTypeId))
-            .FirstOrDefaultAsync(e => e.Id == request.EventId, cancellationToken);
-
+        var ev = await _eventRepo.GetByIdWithTicketTypesAsync(request.EventId, cancellationToken);
         if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.EventId);
 
         ev.EnsureIsUpcoming(_timeProvider.GetUtcNow());
 
-        var ticketType = ev.TicketTypes.FirstOrDefault();
+        var ticketType = ev.TicketTypes.FirstOrDefault(tt => tt.Id == request.TicketTypeId);
         if (ticketType is null)
             throw new EntityNotFoundException(nameof(TicketType), request.TicketTypeId);
 
@@ -51,8 +54,8 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         var booking = new Booking(userId, _timeProvider.GetUtcNow(), reservationDuration);
         booking.AddItem(ticketType, request.Quantity);
 
-        _context.Add(booking);
-        await _context.SaveChangesAsync(cancellationToken);
+        _bookingRepo.Add(booking);
+        await _uow.SaveChangesAsync(cancellationToken);
 
         return new CreateBookingResult(booking.Id, booking.ExpiresAt);
     }

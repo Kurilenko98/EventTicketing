@@ -12,7 +12,7 @@ public class BookingRepository : IBookingRepository
     public BookingRepository(AppDbContext context) => _context = context;
 
     public Task<Booking?> GetByIdAsync(Guid id, CancellationToken ct = default)
-    => _context.Bookings.FindAsync([id], ct).AsTask();
+        => _context.Bookings.FindAsync([id], ct).AsTask();
 
     public async Task<Booking?> GetByIdWithItemsAsync(Guid id, CancellationToken ct = default)
         => await _context.Bookings

@@ -1,29 +1,32 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
 public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Unit>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IEventRepository _eventRepo;
+    private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
 
-    public UpdateEventCommandHandler(IApplicationDbContext context, ICurrentUserService currentUserService)
+    public UpdateEventCommandHandler(
+        IEventRepository eventRepo,
+        IUnitOfWork uow,
+        ICurrentUserService currentUserService)
     {
-        _context = context;
+        _eventRepo = eventRepo;
+        _uow = uow;
         _currentUserService = currentUserService;
     }
 
     public async Task<Unit> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
     {
-        var ev = await _context.Set<Event>()
-            .Include(e => e.TicketTypes)
-            .FirstOrDefaultAsync(e => e.Id == request.Id, cancellationToken)
+        var ev = await _eventRepo.GetByIdWithTicketTypesAsync(request.Id, cancellationToken)
             ?? throw new EntityNotFoundException(nameof(Event), request.Id);
 
         ev.EnsureCanBeModifiedBy(
@@ -40,14 +43,13 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
 
         if (removedIds.Any())
         {
-            var hasBookings = await _context.Set<BookingItem>()
-                .AnyAsync(bi => removedIds.Contains(bi.TicketTypeId), cancellationToken);
+            var hasBookings = await _eventRepo.AnyTicketTypeHasBookingsAsync(removedIds, cancellationToken);
             if (hasBookings)
                 throw new BusinessRuleViolationException(
                     "Cannot delete ticket types that have existing bookings. Consider updating them instead.");
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
+        await _uow.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }
 }
