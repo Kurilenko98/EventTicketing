@@ -7,18 +7,18 @@ namespace EventTicketing.Application.Features.Events.Queries;
 
 public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IReadDbContext _readDb;
     private readonly IEventSearchProvider _searchProvider;
 
-    public GetEventsQueryHandler(IApplicationDbContext context, IEventSearchProvider searchProvider)
+    public GetEventsQueryHandler(IReadDbContext readDb, IEventSearchProvider searchProvider)
     {
-        _context = context;
+        _readDb = readDb;
         _searchProvider = searchProvider;
     }
 
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken cancellationToken)
     {
-        var query = _context.Query<Event>();
+        var query = _readDb.Set<Event>();
 
         query = _searchProvider.FilterByTerm(query, request.SearchTerm);
         query = _searchProvider.FilterByLocation(query, request.Location);
@@ -35,6 +35,6 @@ public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedLi
             e.TicketTypes.Select(tt => new TicketTypeDto(tt.Id, tt.Name, tt.Price, tt.Remaining)).ToList()
         ));
 
-        return await _context.ToPaginatedListAsync(projectedQuery, request.PageNumber, request.PageSize, cancellationToken);
+        return await projectedQuery.ToPaginatedListAsync(request.PageNumber, request.PageSize, cancellationToken);
     }
 }

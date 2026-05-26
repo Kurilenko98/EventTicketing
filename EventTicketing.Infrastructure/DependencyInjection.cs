@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
 using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Infrastructure.Auth;
@@ -10,6 +11,7 @@ using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
+using EventTicketing.Infrastructure.Repositories;
 using EventTicketing.Infrastructure.Search;
 using EventTicketing.Infrastructure.Services;
 using MediatR;
@@ -61,7 +63,6 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IDbInitializer, DbInitializerService>();
             services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
             services.AddHostedService<DbInitializer>();
-            services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
             services.AddScoped<IBookingExpiryService, BookingExpiryService>();
             services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
             services.Configure<RedisOptions>(options =>
@@ -81,6 +82,11 @@ namespace EventTicketing.Infrastructure
 
             services.AddScoped<ICacheService, RedisCacheService>();
             services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
+            // Репозитории
+            services.AddScoped<IBookingRepository, BookingRepository>();
+            services.AddScoped<IEventRepository, EventRepository>();
+            services.AddScoped<IUnitOfWork, UnitOfWork>();
+            services.AddScoped<IReadDbContext, ReadDbContext>();
 
             services.AddScoped<IIdempotencyService, IdempotencyService>();
 

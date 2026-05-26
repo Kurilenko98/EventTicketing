@@ -8,16 +8,13 @@ namespace EventTicketing.Application.Features.Events.Queries;
 
 public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, EventDetailDto>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IReadDbContext _readDb;
 
-    public GetEventByIdQueryHandler(IApplicationDbContext context)
-    {
-        _context = context;
-    }
+    public GetEventByIdQueryHandler(IReadDbContext readDb) => _readDb = readDb;
 
     public async Task<EventDetailDto> Handle(GetEventByIdQuery request, CancellationToken cancellationToken)
     {
-        var eventDto = await _context.Query<Event>()
+        var eventDto = await _readDb.Set<Event>()
             .Where(e => e.Id == request.Id)
             .Select(e => new EventDetailDto(
                 e.Id,

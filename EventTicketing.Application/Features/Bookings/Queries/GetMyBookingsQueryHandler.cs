@@ -7,19 +7,19 @@ namespace EventTicketing.Application.Features.Bookings.Queries;
 
 public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, PaginatedList<BookingSummaryDto>>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IReadDbContext _readDb;
     private readonly ICurrentUserService _currentUserService;
 
-    public GetMyBookingsQueryHandler(IApplicationDbContext context, ICurrentUserService currentUserService)
+    public GetMyBookingsQueryHandler(IReadDbContext readDb, ICurrentUserService currentUserService)
     {
-        _context = context;
+        _readDb = readDb;
         _currentUserService = currentUserService;
     }
 
     public async Task<PaginatedList<BookingSummaryDto>> Handle(GetMyBookingsQuery request, CancellationToken cancellationToken)
     {
         var userId = _currentUserService.GetRequiredUserId();
-        var query = _context.Query<Booking>()
+        var query = _readDb.Set<Booking>()
             .Where(b => b.UserId == userId)
             .OrderByDescending(b => b.CreatedAt);
 
@@ -32,6 +32,6 @@ public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, Pag
             b.Items.Sum(i => i.Quantity * i.TicketType!.Price)
         ));
 
-        return await _context.ToPaginatedListAsync(projected, request.PageNumber, request.PageSize, cancellationToken);
+        return await projected.ToPaginatedListAsync(request.PageNumber, request.PageSize, cancellationToken);
     }
 }

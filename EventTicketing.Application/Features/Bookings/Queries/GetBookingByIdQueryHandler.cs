@@ -9,41 +9,46 @@ namespace EventTicketing.Application.Features.Bookings.Queries;
 
 public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
 {
-    private readonly IApplicationDbContext _context;
+    private readonly IReadDbContext _readDb;
     private readonly ICurrentUserService _currentUserService;
 
-    public GetBookingByIdQueryHandler(IApplicationDbContext context, ICurrentUserService currentUserService)
+    public GetBookingByIdQueryHandler(IReadDbContext readDb, ICurrentUserService currentUserService)
     {
-        _context = context;
+        _readDb = readDb;
         _currentUserService = currentUserService;
     }
 
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken cancellationToken)
     {
-        var booking = await _context.Query<Booking>()
-            .Include(b => b.Items)
-                .ThenInclude(i => i.TicketType)
-            .Include(b => b.Tickets)
-            .FirstOrDefaultAsync(b => b.Id == request.BookingId, cancellationToken);
+        var currentUserId = _currentUserService.GetRequiredUserId();
+        var isAdmin = _currentUserService.IsInRole(Roles.Admin);
 
-        if (booking == null)
+        var bookingData = await _readDb.Set<Booking>()
+            .Where(b => b.Id == request.BookingId)
+            .Select(b => new
+            {
+                b.UserId,
+                Dto = new BookingDto(
+                    b.Id,
+                    b.Status.ToString(),
+                    b.CreatedAt,
+                    b.ExpiresAt,
+                    b.Items.Select(i => new BookingItemDto(
+                        i.TicketType!.Id,
+                        i.TicketType!.Name,
+                        i.Quantity,
+                        i.TicketType!.Price)).ToList(),
+                    b.Tickets.Select(t => new TicketDto(t.TicketNumber, t.Status.ToString())).ToList()
+                )
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (bookingData == null)
             throw new EntityNotFoundException(nameof(Booking), request.BookingId);
 
-        booking.EnsureCanBeManagedBy(
-            _currentUserService.GetRequiredUserId(),
-            _currentUserService.IsInRole(Roles.Admin));
+        if (bookingData.UserId != currentUserId && !isAdmin)
+            throw new UnauthorizedDomainException("You do not have permission to manage this booking.");
 
-        return new BookingDto(
-            booking.Id,
-            booking.Status.ToString(),
-            booking.CreatedAt,
-            booking.ExpiresAt,
-            booking.Items.Select(i => new BookingItemDto(
-                i.TicketType?.Id ?? Guid.Empty,
-                i.TicketType?.Name ?? "Unknown",
-                i.Quantity,
-                i.TicketType?.Price ?? 0)).ToList(),
-            booking.Tickets.Select(t => new TicketDto(t.TicketNumber, t.Status.ToString())).ToList()
-        );
+        return bookingData.Dto;
     }
 }
