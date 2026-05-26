@@ -57,7 +57,17 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         });
         builder.ConfigureTestServices(services =>
         {
-
+            builder.ConfigureServices(services =>
+            {
+                // Удаляем все фоновые службы
+                var hostedServices = services
+                    .Where(d => d.ServiceType == typeof(IHostedService))
+                    .ToList();
+                foreach (var service in hostedServices)
+                {
+                    services.Remove(service);
+                }
+            });
             // Удаляем существующие регистрации DbContext
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();

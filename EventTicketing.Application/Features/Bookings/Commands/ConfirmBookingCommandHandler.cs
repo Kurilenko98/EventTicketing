@@ -53,7 +53,11 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
             .ToList();
 
         booking.Confirm(now, ticketNumbers);
-        // EF Core отследит новые Ticket в коллекции booking.Tickets и сгенерирует INSERT
+
+        // EF Core treats client-generated Guid-keyed entities in tracked navigation collections
+        // as Modified (not Added). Explicit Add forces EntityState.Added → INSERT.
+        _bookingRepo.AddTickets(booking.Tickets);
+
         await _uow.SaveChangesAsync(cancellationToken);
 
         var confirmedTicketNumbers = booking.Tickets.Select(t => t.TicketNumber).ToList();
