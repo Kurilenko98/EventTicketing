@@ -79,7 +79,15 @@ public class DbInitializerService : IDbInitializer
         }
     }
 
-    public async Task SeedRolesAsync()
+    public async Task SeedAsync()
+    {
+        // 1. Сидируем роли (метод private)
+        await SeedRolesAsync();
+
+        // 2. Сидируем админа (метод private). Тесты НЕ должны остаться без системных юзеров!
+        await SeedAdminUserAsync();
+    }
+    private async Task SeedRolesAsync()
     {
         string[] roles = { Roles.Admin, Roles.Organizer, Roles.Customer };
         foreach (string role in roles)

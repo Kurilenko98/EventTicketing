@@ -19,9 +19,9 @@ public class CreateEventCommandHandler : IRequestHandler<CreateEventCommand, Gui
     {
         Event ev = new(request.Title, request.Description, request.StartDate, request.EndDate,
                    request.Location, request.OrganizerId, _timeProvider.GetUtcNow());
-        foreach (TicketTypeInput ttInput in request.TicketTypes)
+        foreach (var ttInput in request.TicketTypes)
         {
-            ev.TicketTypes.Add(new TicketType(ttInput.Name, ttInput.Price, ttInput.Quantity, ev.Id));
+            ev.AddTicketType(ttInput.Name, ttInput.Price, ttInput.Quantity);
         }
 
         _context.Add(ev);

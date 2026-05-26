@@ -3,7 +3,6 @@ using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -28,13 +27,24 @@ public abstract class IntegrationTestBase : IAsyncLifetime
 
     public virtual async Task InitializeAsync()
     {
+        // Очищаем таблицы данных. Схема БД остается целой.
         await Factory.ResetDatabaseAsync();
 
-        // Повторно создаём роли после очистки базы
         using var scope = Factory.Services.CreateScope();
         var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-        await initializer.SeedRolesAsync();
+
+        // Накатываем ТОЛЬКО данные (роли + админ), никакой работы со схемой!
+        await initializer.SeedAsync();
     }
+    //public virtual async Task InitializeAsync()
+    //{
+    //    await Factory.ResetDatabaseAsync();
+
+    //    Повторно создаём роли после очистки базы
+    //    using var scope = Factory.Services.CreateScope();
+    //    var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
+    //    await initializer.SeedRolesAsync();
+    //}
 
     public virtual async Task DisposeAsync()
     {

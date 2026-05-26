@@ -90,4 +90,10 @@ public class Event : BaseEntity
         if (OrganizerId != userId && !isAdmin)
             throw new UnauthorizedDomainException("Only the organizer or admin can modify this event.");
     }
+    public TicketType AddTicketType(string name, decimal price, int quantity)
+    {
+        var ticketType = new TicketType(name, price, quantity, Id);
+        TicketTypes.Add(ticketType);
+        return ticketType;
+    }
 }

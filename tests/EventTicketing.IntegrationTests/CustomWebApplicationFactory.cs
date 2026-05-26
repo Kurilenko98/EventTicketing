@@ -5,7 +5,6 @@ using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Auth;
 using EventTicketing.IntegrationTests.Helpers;
 using EventTicketing.IntegrationTests.TestServices;
-using EventTicketing.Presentation;
 using MediatR;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
@@ -121,11 +120,10 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         // Применяем миграции и сидируем роли ОДИН раз при старте фабрики
         using (var scope = Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
 
-            await db.Database.MigrateAsync();
-            await initializer.SeedRolesAsync();
+            // Один раз поднимаем схему и базовые данные при старте веб-фабрики
+            await initializer.InitializeAsync();
         }
 
         // Настройка Respawner для быстрой очистки данных между тестами
@@ -143,8 +141,22 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
     public async Task ResetDatabaseAsync()
     {
-        await _respawner.ResetAsync(_dbConnection);
+        var respawnOptions = new RespawnerOptions
+        {
+            TablesToIgnore = ["__EFMigrationsHistory"], // Современный синтаксис
+            DbAdapter = DbAdapter.Postgres
+        };
+        await _respawner.ResetAsync(_dbConnection); // Не забудь передать respawnOptions в ResetAsync, если метод это поддерживает
     }
+    //public async Task ResetDatabaseAsync()
+    //{
+    //    var respawnOptions = new RespawnerOptions
+    //    {
+    //        TablesToIgnore = new[] { "__EFMigrationsHistory" },
+    //        DbAdapter = DbAdapter.Postgres
+    //    };
+    //    await _respawner.ResetAsync(_dbConnection);
+    //}
 
     public new async Task DisposeAsync()
     {
