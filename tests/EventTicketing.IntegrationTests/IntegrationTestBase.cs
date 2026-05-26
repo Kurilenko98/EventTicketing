@@ -36,16 +36,6 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         // Накатываем ТОЛЬКО данные (роли + админ), никакой работы со схемой!
         await initializer.SeedAsync();
     }
-    //public virtual async Task InitializeAsync()
-    //{
-    //    await Factory.ResetDatabaseAsync();
-
-    //    Повторно создаём роли после очистки базы
-    //    using var scope = Factory.Services.CreateScope();
-    //    var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-    //    await initializer.SeedRolesAsync();
-    //}
-
     public virtual async Task DisposeAsync()
     {
         _scope.Dispose();

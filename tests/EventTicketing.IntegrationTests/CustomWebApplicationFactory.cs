@@ -148,16 +148,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         };
         await _respawner.ResetAsync(_dbConnection); // Не забудь передать respawnOptions в ResetAsync, если метод это поддерживает
     }
-    //public async Task ResetDatabaseAsync()
-    //{
-    //    var respawnOptions = new RespawnerOptions
-    //    {
-    //        TablesToIgnore = new[] { "__EFMigrationsHistory" },
-    //        DbAdapter = DbAdapter.Postgres
-    //    };
-    //    await _respawner.ResetAsync(_dbConnection);
-    //}
-
     public new async Task DisposeAsync()
     {
         if (_dbConnection != null)
