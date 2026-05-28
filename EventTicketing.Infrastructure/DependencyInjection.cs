@@ -92,7 +92,6 @@ namespace EventTicketing.Infrastructure
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
-            //services.AddTransient<BookingCancellationService>();
             services.AddTransient<IdempotentKeyCleanupJob>();
             services.AddTransient<CleanupOldOutboxMessagesJob>();
 
