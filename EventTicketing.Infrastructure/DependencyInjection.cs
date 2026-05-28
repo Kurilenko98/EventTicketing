@@ -110,15 +110,29 @@ namespace EventTicketing.Infrastructure
             // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
             services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
 
+
+            // Удалить:
+            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
+            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
+            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));   // для идемпотентных команд
+
+            // Оставить/добавить:
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>)); // IIdempotentCommand<T>
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));           // ITransactionalCommand (не idempotent)
+            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+
+            // Если есть не‑идемпотентные команды с IConcurrentCommand, можно добавить ScopedRetryBehavior отдельно,
+            // но в текущем проекте таких нет.
+
             // ===== CRITICAL: registration order matters for concurrency retry =====
             // ScopedRetryBehavior must be registered BEFORE TransactionBehavior
             // so that each retry attempt gets a fresh transaction instead of
-            // reusing a broken one (PostgreSQL aborts the entire transaction block on error).
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
             return services;
         }

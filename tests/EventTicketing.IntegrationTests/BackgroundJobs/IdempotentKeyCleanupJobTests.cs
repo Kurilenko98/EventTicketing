@@ -1,11 +1,9 @@
-﻿using EventTicketing.Domain.Entities;
+﻿// tests/EventTicketing.IntegrationTests/BackgroundJobs/IdempotentKeyCleanupJobTests.cs
 using EventTicketing.Infrastructure.BackgroundJobs;
-using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests.BackgroundJobs;
 
@@ -22,8 +20,14 @@ public class IdempotentKeyCleanupJobTests : IntegrationTestBase
 
         await ExecuteDbContextAsync(async db =>
         {
-            db.IdempotentRequests.Add(new IdempotentRequest(oldKey, "{}", DateTime.UtcNow.AddDays(-3)));
-            db.IdempotentRequests.Add(new IdempotentRequest(newKey, "{}", DateTime.UtcNow));
+            // Старый ключ: создан 3 дня назад, тайм-аут блокировки истёк
+            var oldRequest = new IdempotentRequest(oldKey, DateTime.UtcNow.AddDays(-3), TimeSpan.FromMinutes(2));
+            db.IdempotentRequests.Add(oldRequest);
+
+            // Новый ключ: только что создан
+            var newRequest = new IdempotentRequest(newKey, DateTime.UtcNow, TimeSpan.FromMinutes(2));
+            db.IdempotentRequests.Add(newRequest);
+
             await db.SaveChangesAsync();
         });
 
@@ -36,10 +40,10 @@ public class IdempotentKeyCleanupJobTests : IntegrationTestBase
         await ExecuteDbContextAsync(async db =>
         {
             var oldRecord = await db.IdempotentRequests.FirstOrDefaultAsync(r => r.Key == oldKey);
-            oldRecord.Should().BeNull("записи старше 48 часов должны удаляться");
+            oldRecord.Should().BeNull("старый ключ должен быть удалён");
 
             var newRecord = await db.IdempotentRequests.FirstOrDefaultAsync(r => r.Key == newKey);
-            newRecord.Should().NotBeNull("свежие записи не должны удаляться");
+            newRecord.Should().NotBeNull("свежий ключ не должен удаляться");
         });
     }
 }
