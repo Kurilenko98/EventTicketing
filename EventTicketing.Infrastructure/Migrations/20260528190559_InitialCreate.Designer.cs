@@ -6,15 +6,15 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using EventTicketing.Infrastructure.Identity;
+using NpgsqlTypes;
 
 #nullable disable
 
 namespace EventTicketing.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260501111909_AddIdempotentRequests")]
-    partial class AddIdempotentRequests
+    [Migration("20260528190559_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -115,6 +115,12 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.Property<Guid>("OrganizerId")
                         .HasColumnType("uuid");
 
+                    b.Property<NpgsqlTsVector>("SearchVector")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("tsvector")
+                        .HasColumnName("SearchVector")
+                        .HasComputedColumnSql("to_tsvector('english', coalesce(\"Title\", '') || ' ' || coalesce(\"Description\", ''))", true);
+
                     b.Property<DateTimeOffset>("StartDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -128,40 +134,15 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasIndex("OrganizerId")
                         .HasDatabaseName("IX_Events_OrganizerId");
 
+                    b.HasIndex("SearchVector")
+                        .HasDatabaseName("IX_Events_SearchVector");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("SearchVector"), "GIN");
+
                     b.HasIndex("StartDate")
                         .HasDatabaseName("IX_Events_StartDate");
 
                     b.ToTable("Events", "public");
-                });
-
-            modelBuilder.Entity("EventTicketing.Domain.Entities.IdempotentRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("Key")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<DateTime>("OccurredAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("ResponseJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Key")
-                        .IsUnique()
-                        .HasDatabaseName("IX_IdempotentRequests_Key");
-
-                    b.HasIndex("OccurredAt")
-                        .HasDatabaseName("IX_IdempotentRequests_OccurredAt");
-
-                    b.ToTable("IdempotentRequests", "public");
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.Ticket", b =>
@@ -230,7 +211,7 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.ToTable("TicketTypes", "public");
                 });
 
-            modelBuilder.Entity("EventTicketing.Domain.Identity.ApplicationUser", b =>
+            modelBuilder.Entity("EventTicketing.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -243,7 +224,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
-                    b.Property<DateTime>("CreatedAt")
+                    b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Email")
@@ -302,7 +283,60 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.ToTable("AspNetUsers", "public");
                 });
 
-            modelBuilder.Entity("EventTicketing.Domain.Outbox.OutboxMessage", b =>
+            modelBuilder.Entity("EventTicketing.Infrastructure.Persistence.Outbox.IdempotentRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("LockedUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique()
+                        .HasDatabaseName("IX_IdempotentRequests_Key");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("IX_IdempotentRequests_OccurredAt");
+
+                    b.ToTable("IdempotentRequests", "public");
+                });
+
+            modelBuilder.Entity("EventTicketing.Infrastructure.Persistence.Outbox.InboxMessage", b =>
+                {
+                    b.Property<Guid>("MessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("HandlerType")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MessageId", "HandlerType");
+
+                    b.ToTable("InboxMessages", "public");
+                });
+
+            modelBuilder.Entity("EventTicketing.Infrastructure.Persistence.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -316,14 +350,21 @@ namespace EventTicketing.Infrastructure.Migrations
                         .HasColumnType("jsonb");
 
                     b.Property<string>("Error")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTimeOffset?>("ProcessedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("ProcessingStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("RetryCount")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -474,7 +515,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .IsRequired();
 
                     b.HasOne("EventTicketing.Domain.Entities.TicketType", "TicketType")
-                        .WithMany("BookingItems")
+                        .WithMany()
                         .HasForeignKey("TicketTypeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -525,7 +566,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<System.Guid>", b =>
                 {
-                    b.HasOne("EventTicketing.Domain.Identity.ApplicationUser", null)
+                    b.HasOne("EventTicketing.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -534,7 +575,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
-                    b.HasOne("EventTicketing.Domain.Identity.ApplicationUser", null)
+                    b.HasOne("EventTicketing.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -549,7 +590,7 @@ namespace EventTicketing.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("EventTicketing.Domain.Identity.ApplicationUser", null)
+                    b.HasOne("EventTicketing.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -558,7 +599,7 @@ namespace EventTicketing.Infrastructure.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
                 {
-                    b.HasOne("EventTicketing.Domain.Identity.ApplicationUser", null)
+                    b.HasOne("EventTicketing.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -575,11 +616,6 @@ namespace EventTicketing.Infrastructure.Migrations
             modelBuilder.Entity("EventTicketing.Domain.Entities.Event", b =>
                 {
                     b.Navigation("TicketTypes");
-                });
-
-            modelBuilder.Entity("EventTicketing.Domain.Entities.TicketType", b =>
-                {
-                    b.Navigation("BookingItems");
                 });
 #pragma warning restore 612, 618
         }
