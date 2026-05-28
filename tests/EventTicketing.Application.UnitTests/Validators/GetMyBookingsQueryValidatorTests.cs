@@ -10,7 +10,7 @@ public class GetMyBookingsQueryValidatorTests
     [Fact]
     public void Should_BeValid_WithDefaultPagination()
     {
-        var query = new GetMyBookingsQuery();
+        var query = new GetMyBookingsQuery(Guid.NewGuid());
         var result = _validator.Validate(query);
         result.IsValid.Should().BeTrue();
     }
@@ -21,7 +21,7 @@ public class GetMyBookingsQueryValidatorTests
     [InlineData(1, 101, "PageSize")]
     public void Should_HaveError_WithInvalidPagination(int page, int size, string expectedErrorProperty)
     {
-        var query = new GetMyBookingsQuery(page, size);
+        var query = new GetMyBookingsQuery(Guid.NewGuid(), page, size);
         var result = _validator.Validate(query);
 
         result.IsValid.Should().BeFalse();

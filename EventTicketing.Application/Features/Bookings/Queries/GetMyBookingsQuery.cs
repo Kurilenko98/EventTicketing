@@ -3,7 +3,7 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Queries;
 
-public record GetMyBookingsQuery(
+public record GetMyBookingsQuery(Guid UserId,
     int PageNumber = 1,
     int PageSize = 20
 ) : IRequest<PaginatedList<BookingSummaryDto>>;

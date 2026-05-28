@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Models;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.Features.Bookings.Queries;
 using MediatR;
@@ -16,11 +17,13 @@ namespace EventTicketing.Presentation.Controllers
     public class BookingsController : ControllerBase
     {
         private readonly IMediator _mediator;
+        private readonly ICurrentUserService _currentUserService;
 
         /// <summary>Initializes a new instance of the <see cref="BookingsController"/> class.</summary>
-        public BookingsController(IMediator mediator)
+        public BookingsController(IMediator mediator, ICurrentUserService currentUserService)
         {
             _mediator = mediator;
+            _currentUserService = currentUserService;
         }
 
         /// <summary>
@@ -72,7 +75,9 @@ namespace EventTicketing.Presentation.Controllers
         [HttpGet]
         public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetMyBookings([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
         {
-            var result = await _mediator.Send(new GetMyBookingsQuery(pageNumber, pageSize));
+            var userId = _currentUserService.GetRequiredUserId(); // внедрите ICurrentUserService в конструктор
+            var query = new GetMyBookingsQuery(userId, pageNumber, pageSize);
+            var result = await _mediator.Send(query);
             return Ok(result);
         }
 

@@ -1,7 +1,8 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿// EventTicketing.Infrastructure/Queries/GetEventByIdQueryHandler.cs
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
+using EventTicketing.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,13 +10,17 @@ namespace EventTicketing.Infrastructure.Queries;
 
 public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, EventDetailDto>
 {
-    private readonly IReadDbContext _readDb;
+    private readonly AppDbContext _context;
 
-    public GetEventByIdQueryHandler(IReadDbContext readDb) => _readDb = readDb;
-
-    public async Task<EventDetailDto> Handle(GetEventByIdQuery request, CancellationToken cancellationToken)
+    public GetEventByIdQueryHandler(AppDbContext context)
     {
-        var eventDto = await _readDb.Set<Event>()
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+    }
+
+    public async Task<EventDetailDto> Handle(GetEventByIdQuery request, CancellationToken ct)
+    {
+        var result = await _context.Events
+            .AsNoTracking()
             .Where(e => e.Id == request.Id)
             .Select(e => new EventDetailDto(
                 e.Id,
@@ -26,11 +31,8 @@ public class GetEventByIdQueryHandler : IRequestHandler<GetEventByIdQuery, Event
                 e.Location,
                 e.TicketTypes.Select(tt => new TicketTypeDetailDto(tt.Id, tt.Name, tt.Price, tt.Quantity, tt.Remaining)).ToList()
             ))
-            .FirstOrDefaultAsync(cancellationToken);
+            .FirstOrDefaultAsync(ct);
 
-        if (eventDto == null)
-            throw new EntityNotFoundException(nameof(Event), request.Id);
-
-        return eventDto;
+        return result ?? throw new EntityNotFoundException(nameof(Event), request.Id);
     }
 }
