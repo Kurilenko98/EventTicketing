@@ -1,6 +1,7 @@
 ﻿using EventTicketing.Application.Features.Events.Commands;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Domain.Constants;
+using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
 using EventTicketing.IntegrationTests.Helpers;
@@ -228,5 +229,44 @@ public class CachingTests : IntegrationTestBase
         var eventDto = await getResponse.Content.ReadFromJsonAsync<EventDetailDto>();
         eventDto!.StartDate.Should().BeCloseTo(startDate, TimeSpan.FromMilliseconds(1));
         eventDto.EndDate.Should().BeCloseTo(endDate, TimeSpan.FromMilliseconds(1));
+    }
+    [Fact]
+    public async Task DeleteEvent_ShouldInvalidateCacheAndReturn404AfterOutboxProcessing()
+    {
+        // Arrange
+        var organizerId = Guid.NewGuid();
+        var eventId = await ExecuteDbContextAsync(async db =>
+        {
+            var ev = new EventBuilder(TimeProvider)
+                .WithOrganizer(organizerId)
+                .WithTitle("Event to Delete")
+                .WithTicketType(tt => tt.WithQuantity(10))
+                .Build();
+            db.Events.Add(ev);
+            await db.SaveChangesAsync();
+            return ev.Id;
+        });
+
+        // Прогреваем кэш
+        var getResponse = await Client.GetAsync($"/api/events/{eventId}");
+        getResponse.EnsureSuccessStatusCode();
+
+        // Удаляем мероприятие
+        var deleteResponse = await Client.DeleteWithIdempotencyAsync(
+            $"/api/events/{eventId}",
+            userId: organizerId.ToString(),
+            roles: Roles.Organizer);
+        deleteResponse.EnsureSuccessStatusCode();
+
+        // Запускаем обработчик Outbox вручную для синхронной инвалидации кэша
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var outboxJob = scope.ServiceProvider.GetRequiredService<OutboxProcessorJob>();
+            await outboxJob.ProcessAsync(CancellationToken.None);
+        }
+
+        // Повторный GET должен вернуть 404
+        var getAfterDelete = await Client.GetAsync($"/api/events/{eventId}");
+        getAfterDelete.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

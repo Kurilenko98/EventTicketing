@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿// EventTicketing.Application/Features/Events/Commands/DeleteEventCommandHandler.cs
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
@@ -18,14 +19,15 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
         IUnitOfWork uow,
         ICurrentUserService currentUserService)
     {
-        _eventRepo = eventRepo;
-        _uow = uow;
-        _currentUserService = currentUserService;
+        _eventRepo = eventRepo ?? throw new ArgumentNullException(nameof(eventRepo));
+        _uow = uow ?? throw new ArgumentNullException(nameof(uow));
+        _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
     public async Task<Unit> Handle(DeleteEventCommand request, CancellationToken cancellationToken)
     {
-        var ev = await _eventRepo.GetByIdAsync(request.Id, cancellationToken);
+        // Загружаем агрегат с коллекцией типов билетов
+        var ev = await _eventRepo.GetByIdWithTicketTypesAsync(request.Id, cancellationToken);
         if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
 
@@ -33,9 +35,19 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
             _currentUserService.GetRequiredUserId(),
             _currentUserService.IsInRole(Roles.Admin));
 
-        var hasBookings = await _eventRepo.HasBookingsAsync(request.Id, cancellationToken);
-        if (hasBookings)
-            throw new BusinessRuleViolationException("Cannot delete an event that already has bookings.");
+        // Бизнес-валидация: нельзя удалить мероприятие, если есть связанные бронирования
+        var ticketTypeIds = ev.TicketTypes.Select(tt => tt.Id).ToList();
+        if (ticketTypeIds.Count > 0)
+        {
+            var hasBookings = await _eventRepo.AnyTicketTypeHasBookingsAsync(ticketTypeIds, cancellationToken);
+            if (hasBookings)
+            {
+                throw new BusinessRuleViolationException(
+                    "Cannot delete an event that has active or past bookings. Consider cancelling it instead.");
+            }
+        }
+
+        ev.Delete(); // генерирует EventDeletedEvent
 
         _eventRepo.Remove(ev);
         await _uow.SaveChangesAsync(cancellationToken);
