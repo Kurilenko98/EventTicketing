@@ -47,8 +47,11 @@ namespace EventTicketing.Domain.Entities
                     ticket.Refund();
             }
 
-            AddDomainEvent(new BookingCancelledEvent(Id,
-                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList()));
+            // Освобождение билетов выполняется доменным сервисом BookingCancellationService
+            AddDomainEvent(new BookingCancelledEvent(
+                Id,
+                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList().AsReadOnly()));
+
             Status = BookingStatus.Cancelled;
         }
 

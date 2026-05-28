@@ -1,6 +1,6 @@
-﻿using EventTicketing.Application.Common.Interfaces;
-using EventTicketing.Domain.Entities;
-using EventTicketing.Domain.Enums;
+﻿// EventTicketing.Infrastructure/Services/BookingExpiryService.cs
+using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Services;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,12 +17,18 @@ public class BookingExpiryService : IBookingExpiryService
     private readonly AppDbContext _context;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BookingExpiryService> _logger;
+    private readonly BookingCancellationService _cancellationService;
 
-    public BookingExpiryService(AppDbContext context, TimeProvider timeProvider, ILogger<BookingExpiryService> logger)
+    public BookingExpiryService(
+        AppDbContext context,
+        TimeProvider timeProvider,
+        ILogger<BookingExpiryService> logger,
+        BookingCancellationService cancellationService)
     {
-        _context = context;
-        _timeProvider = timeProvider;
-        _logger = logger;
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _cancellationService = cancellationService ?? throw new ArgumentNullException(nameof(cancellationService));
     }
 
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct)
@@ -72,14 +78,7 @@ public class BookingExpiryService : IBookingExpiryService
 
                     foreach (var booking in bookings)
                     {
-                        // Release reserved capacity before expiring the booking
-                        foreach (var item in booking.Items)
-                        {
-                            item.TicketType?.Release(item.Quantity);
-                        }
-
-                        // Let the aggregate compute and return affected event IDs
-                        var affectedEventIds = booking.Expire(now);
+                        _cancellationService.ExpireBooking(booking, now); // ВЫЗЫВАЕМ ПРАВИЛЬНЫЙ МЕТОД
                     }
 
                     await _context.SaveChangesAsync(ct);

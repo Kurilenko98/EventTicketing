@@ -3,6 +3,7 @@ using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
+using EventTicketing.Domain.Services;
 using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
@@ -12,15 +13,18 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
     private readonly IBookingRepository _bookingRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
+    private readonly BookingCancellationService _cancellationService;
 
     public CancelBookingCommandHandler(
         IBookingRepository bookingRepo,
         IUnitOfWork uow,
-        ICurrentUserService currentUserService)
+        ICurrentUserService currentUserService,
+        BookingCancellationService cancellationService)
     {
         _bookingRepo = bookingRepo;
         _uow = uow;
         _currentUserService = currentUserService;
+        _cancellationService = cancellationService;
     }
 
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
@@ -33,14 +37,8 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
             _currentUserService.GetRequiredUserId(),
             _currentUserService.IsInRole(Roles.Admin));
 
-        foreach (var item in booking.Items)
-        {
-            var tt = item.TicketType
-                ?? throw new InvalidOperationException($"TicketType {item.TicketTypeId} was unexpectedly missing.");
-            tt.Release(item.Quantity);
-        }
+        _cancellationService.CancelBooking(booking);
 
-        booking.Cancel();
         await _uow.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }
