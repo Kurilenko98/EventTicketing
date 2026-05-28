@@ -44,6 +44,10 @@ public class OutboxMessage
         Error = Truncate(error, MaxErrorLength);
         RetryCount++;
     }
+    internal void SetData(string data)
+    {
+        Data = data ?? throw new ArgumentNullException(nameof(data));
+    }
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];

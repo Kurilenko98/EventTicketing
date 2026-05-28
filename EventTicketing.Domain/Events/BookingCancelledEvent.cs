@@ -1,7 +1,9 @@
-﻿using MediatR;
+﻿using EventTicketing.Domain.Common;
+using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
 public record BookingCancelledEvent(
     Guid BookingId,
-    IEnumerable<BookingItemInfo> Items) : INotification;
+    IReadOnlyList<BookingItemInfo> Items,
+    Guid MessageId = default) : INotification, IHasMessageId;

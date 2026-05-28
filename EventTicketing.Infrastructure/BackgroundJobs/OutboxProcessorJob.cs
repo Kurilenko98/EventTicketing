@@ -1,4 +1,5 @@
-﻿using EventTicketing.Infrastructure.Outbox;
+﻿using EventTicketing.Domain.Common;
+using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using MediatR;
@@ -11,7 +12,7 @@ namespace EventTicketing.Infrastructure.BackgroundJobs;
 
 public class OutboxProcessorJob
 {
-    private const int BatchSize = 100;
+    private const int BatchSize = 20;
     private const int RecoveryTimeoutMinutes = 5;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
@@ -22,117 +23,145 @@ public class OutboxProcessorJob
         TimeProvider timeProvider,
         ILogger<OutboxProcessorJob> logger)
     {
-        _scopeFactory = scopeFactory;
-        _timeProvider = timeProvider;
-        _logger = logger;
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     public async Task ProcessAsync(CancellationToken ct = default)
     {
-        while (!ct.IsCancellationRequested)
+        await RecoverStaleMessagesAsync(ct);
+
+        bool hasMore;
+        do
         {
-            await RecoverStaleMessagesAsync(ct);
+            var messageIds = await ClaimBatchAsync(ct);
+            if (messageIds.Count == 0) break;
 
-            var claimed = await ClaimBatchAsync(ct);
-            if (claimed.Count == 0) break;
-
-            foreach (var dto in claimed)
+            foreach (var messageId in messageIds)
             {
-                await ProcessSingleMessageAsync(dto, ct);
+                await ProcessSingleMessageWithIsolationAsync(messageId, ct);
             }
+
+            hasMore = messageIds.Count == BatchSize;
+        } while (hasMore);
+    }
+
+    private async Task<List<Guid>> ClaimBatchAsync(CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        try
+        {
+            var messages = await db.OutboxMessages
+                .FromSqlRaw(@"
+                    SELECT * FROM public.""OutboxMessages""
+                    WHERE ""Status"" = 'Pending' AND ""RetryCount"" < 3
+                    ORDER BY ""CreatedAt""
+                    LIMIT {0}
+                    FOR UPDATE SKIP LOCKED", BatchSize)
+                .ToListAsync(ct);
+
+            if (messages.Count == 0)
+            {
+                await tx.RollbackAsync(ct);
+                return [];
+            }
+
+            var now = _timeProvider.GetUtcNow();
+            foreach (var msg in messages)
+            {
+                msg.MarkAsProcessing(now);
+            }
+
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+
+            return messages.Select(m => m.Id).ToList();
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync(ct);
+            _logger.LogError(ex, "Failed to claim outbox batch.");
+            return [];
+        }
+    }
+
+    private async Task ProcessSingleMessageWithIsolationAsync(Guid messageId, CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+
+        var message = await db.OutboxMessages.FirstOrDefaultAsync(m => m.Id == messageId, ct);
+        if (message == null || message.Status != OutboxMessageStatus.Processing)
+            return;
+
+        try
+        {
+            var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
+
+            // Гарантируем простановку MessageId, если он отсутствует (для тестов/старых данных)
+            if (domainEvent is IHasMessageId hasMsg && hasMsg.MessageId == Guid.Empty)
+            {
+                var prop = domainEvent.GetType().GetProperty(nameof(IHasMessageId.MessageId));
+                if (prop != null && prop.CanWrite)
+                    prop.SetValue(domainEvent, message.Id);
+            }
+
+            await mediator.Publish(domainEvent, ct);
+
+            message.MarkAsProcessed(_timeProvider.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+
+            _logger.LogInformation("Outbox message {Id} successfully processed.", messageId);
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync(ct);
+            _logger.LogError(ex, "Outbox message {Id} processing failed.", messageId);
+            await MarkAsFailedIsolatedAsync(messageId, ex.ToString());
+        }
+    }
+
+    private async Task MarkAsFailedIsolatedAsync(Guid messageId, string error)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var message = await db.OutboxMessages.FirstOrDefaultAsync(m => m.Id == messageId);
+            if (message != null)
+            {
+                message.MarkAsFailed(error);
+                await db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogCritical(ex, "Fatal failure: unable to update status for message {Id}", messageId);
         }
     }
 
     private async Task RecoverStaleMessagesAsync(CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        var pendingStatus = OutboxMessageStatus.Pending.ToString();
-        var processingStatus = OutboxMessageStatus.Processing.ToString();
-        var recoveryThreshold = _timeProvider.GetUtcNow().AddMinutes(-RecoveryTimeoutMinutes);
-
-        var affected = await context.Database.ExecuteSqlAsync(
-            $"""
-        UPDATE public."OutboxMessages"
-        SET "Status" = {pendingStatus}, "ProcessingStartedAt" = NULL
-        WHERE "Status" = {processingStatus}
-          AND "ProcessingStartedAt" < {recoveryThreshold}
-        """,
-            ct);
+        var threshold = _timeProvider.GetUtcNow().AddMinutes(-RecoveryTimeoutMinutes);
+        var affected = await db.OutboxMessages
+            .Where(m => m.Status == OutboxMessageStatus.Processing && m.ProcessingStartedAt < threshold)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.Status, OutboxMessageStatus.Pending)
+                .SetProperty(m => m.ProcessingStartedAt, (DateTimeOffset?)null), ct);
 
         if (affected > 0)
             _logger.LogInformation("Recovered {Count} stale outbox messages", affected);
     }
-
-    private async Task<List<OutboxMessageDto>> ClaimBatchAsync(CancellationToken ct)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var pendingStatus = OutboxMessageStatus.Pending.ToString();
-        var processingStatus = OutboxMessageStatus.Processing.ToString();
-
-        return await context.Database
-            .SqlQuery<OutboxMessageDto>(
-                $"""
-            UPDATE public."OutboxMessages"
-            SET "Status" = {processingStatus}, "ProcessingStartedAt" = NOW()
-            WHERE "Id" IN (
-                SELECT "Id" FROM public."OutboxMessages"
-                WHERE "Status" = {pendingStatus} AND "RetryCount" < 3
-                ORDER BY "CreatedAt"
-                LIMIT {BatchSize}
-                FOR UPDATE SKIP LOCKED
-            )
-            RETURNING "Id", "Type", "Data"
-            """)
-            .ToListAsync(ct);
-    }
-    private async Task ProcessSingleMessageAsync(OutboxMessageDto dto, CancellationToken ct)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var inboxPublisher = scope.ServiceProvider.GetRequiredService<InboxAwarePublisher>();
-
-        var message = await context.OutboxMessages.FirstOrDefaultAsync(m => m.Id == dto.Id, ct);
-        if (message is null) return;
-
-        await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        try
-        {
-            var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
-            await inboxPublisher.PublishAsync(message.Id, domainEvent, ct);
-
-            message.MarkAsProcessed(_timeProvider.GetUtcNow());
-            await context.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-
-            _logger.LogInformation("Outbox message {Id} processed", message.Id);
-        }
-        catch (Exception ex)
-        {
-            await tx.RollbackAsync(ct);
-            _logger.LogError(ex, "Outbox message {Id} failed", message.Id);
-
-            // Сохраняем ошибку в отдельном scope
-            await SaveFailureAsync(dto.Id, ex.ToString(), ct);
-        }
-    }
-    private async Task SaveFailureAsync(Guid messageId, string error, CancellationToken ct)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var message = await context.OutboxMessages
-            .FirstOrDefaultAsync(m => m.Id == messageId, ct);
-
-        if (message is not null)
-        {
-            message.MarkAsFailed(error);
-            await context.SaveChangesAsync(ct);
-        }
-    }
-
-    private record OutboxMessageDto(Guid Id, string Type, string Data);
 }

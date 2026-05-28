@@ -9,7 +9,6 @@ using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Identity;
-using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Repositories;
 using EventTicketing.Infrastructure.Search;
@@ -99,7 +98,7 @@ namespace EventTicketing.Infrastructure
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
             services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
-            services.AddScoped<InboxAwarePublisher>();
+            services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
             services.AddScoped<OutboxProcessorJob>();
 
             services.AddMediatR(cfg =>

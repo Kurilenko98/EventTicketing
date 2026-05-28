@@ -23,7 +23,6 @@ public class OutboxBackgroundService : BackgroundService
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             if (!await _semaphore.WaitAsync(0, stoppingToken)) continue;
-
             try
             {
                 using var scope = _scopeFactory.CreateScope();
@@ -32,7 +31,7 @@ public class OutboxBackgroundService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Outbox processing failed");
+                _logger.LogError(ex, "Outbox background worker encountered a fatal error.");
             }
             finally
             {

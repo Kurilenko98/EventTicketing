@@ -4,7 +4,6 @@ using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence.Outbox;
-using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -64,26 +63,52 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     private void ConvertDomainEventsToOutboxMessages()
     {
-        List<EntityEntry<BaseEntity>> domainEntities = ChangeTracker
-            .Entries<BaseEntity>()
+        var domainEntities = ChangeTracker.Entries<BaseEntity>()
             .Where(e => e.Entity.DomainEvents.Count > 0)
             .ToList();
 
-        foreach (EntityEntry<BaseEntity>? entry in domainEntities)
+        foreach (var entry in domainEntities)
         {
-            List<INotification> events = entry.Entity.DomainEvents.ToList();
+            var events = entry.Entity.DomainEvents.ToList();
             entry.Entity.ClearDomainEvents();
 
-            foreach (INotification? domainEvent in events)
+            foreach (var domainEvent in events)
             {
-                DateTimeOffset now = _timeProvider.GetUtcNow();
-                Type eventType = domainEvent.GetType();
-                OutboxMessage outboxMessage = new(
-    EventTypeRegistry.GetKey(eventType),
-    JsonSerializer.Serialize(domainEvent, eventType),
-    now);
+                var now = _timeProvider.GetUtcNow();
+                var eventType = domainEvent.GetType();
+                var key = EventTypeRegistry.GetKey(eventType);
 
-                _ = OutboxMessages.Add(outboxMessage);
+                // Явно генерируем сквозной идентификатор сообщения
+                var messageId = Guid.NewGuid();
+
+                var outboxMessage = new OutboxMessage(key, "{}", now);
+
+                // Устанавливаем сгенерированный ID в сущность OutboxMessage
+                var outboxIdProp = outboxMessage.GetType().GetProperty("Id");
+                if (outboxIdProp != null && outboxIdProp.CanWrite)
+                {
+                    outboxIdProp.SetValue(outboxMessage, messageId);
+                }
+                else
+                {
+                    // Если Id недоступен через рефлексию, используем значение, заданное конструктором (уже Guid.NewGuid())
+                    messageId = outboxMessage.Id;
+                }
+
+                // Проставляем этот же MessageId в доменное событие
+                if (domainEvent is IHasMessageId)
+                {
+                    var prop = eventType.GetProperty(nameof(IHasMessageId.MessageId));
+                    if (prop != null && prop.CanWrite)
+                    {
+                        prop.SetValue(domainEvent, messageId);
+                    }
+                }
+
+                var serialized = JsonSerializer.Serialize(domainEvent, eventType);
+                outboxMessage.SetData(serialized); // предполагаем, что метод SetData уже добавлен
+
+                OutboxMessages.Add(outboxMessage);
             }
         }
     }
