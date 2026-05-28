@@ -3,28 +3,35 @@
 namespace EventTicketing.Domain.Services;
 
 /// <summary>
-/// The domain service for conferences corresponds to the level and resolution of tickets.
+/// Domain service for coordinating cancellations and expirations of reservations.
 /// </summary>
 public class BookingCancellationService
 {
-    /// <summary>
-    /// Releases reserved tickets and cancels the reservation.
-    /// Requires <see cref="Booking.Items"/> to be loaded with the <see cref="BookingItem.TicketType"/> navigation property.
-    /// </summary>
     public void CancelBooking(Booking booking)
     {
-        foreach (var item in booking.Items)
-        {
-            item.TicketType?.Release(item.Quantity);
-        }
+        ArgumentNullException.ThrowIfNull(booking);
+        ReleaseInventory(booking);
         booking.Cancel();
     }
+
     public void ExpireBooking(Booking booking, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(booking);
+        ReleaseInventory(booking);
+        booking.Expire(now);
+    }
+
+    private static void ReleaseInventory(Booking booking)
     {
         foreach (var item in booking.Items)
         {
-            item.TicketType?.Release(item.Quantity);
+            if (item.TicketType is null)
+            {
+                throw new InvalidOperationException(
+                    $"Navigation property '{nameof(item.TicketType)}' is not loaded for booking item '{item.Id}'. " +
+                    "The domain service requires explicit eager loading of related aggregates to guarantee core invariants.");
+            }
+            item.TicketType.Release(item.Quantity);
         }
-        booking.Expire(now);
     }
 }

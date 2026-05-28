@@ -4,7 +4,6 @@ using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Events.Queries;
-using EventTicketing.Domain.Services;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
@@ -93,7 +92,7 @@ namespace EventTicketing.Infrastructure
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
-            services.AddTransient<BookingCancellationService>();
+            //services.AddTransient<BookingCancellationService>();
             services.AddTransient<IdempotentKeyCleanupJob>();
             services.AddTransient<CleanupOldOutboxMessagesJob>();
 

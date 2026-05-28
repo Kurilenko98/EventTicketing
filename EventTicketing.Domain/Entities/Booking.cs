@@ -98,7 +98,7 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Confirmed;
             GenerateTickets(ticketNumbers);
-            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList()));
+            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList().AsReadOnly()));
         }
 
         private void GenerateTickets(IReadOnlyList<string> ticketNumbers)

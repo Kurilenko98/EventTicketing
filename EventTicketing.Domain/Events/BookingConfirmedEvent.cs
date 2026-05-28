@@ -6,5 +6,5 @@ namespace EventTicketing.Domain.Events;
 public record BookingConfirmedEvent(
     Guid BookingId,
     Guid UserId,
-    List<Guid> TicketIds,
+    IReadOnlyList<Guid> TicketIds,
     Guid MessageId = default) : INotification, IHasMessageId;
