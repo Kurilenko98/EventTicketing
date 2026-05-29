@@ -2,6 +2,7 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Events.Commands;
 using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Presentation.Models.Requests;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -53,7 +54,7 @@ public class EventsController : ControllerBase
     /// Create a new event (Organizer/Admin only).
     /// </summary>
     [HttpPost]
-    [Authorize(Roles = "Admin,Organizer")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Organizer}")]
     public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventRequest request)
     {
         var userId = _currentUserService.GetRequiredUserId();
@@ -74,7 +75,7 @@ public class EventsController : ControllerBase
     /// Update an existing event (Organizer/Admin only).
     /// </summary>
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin,Organizer")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Organizer}")]
     public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventRequest request)
     {
         var command = new UpdateEventCommand(
@@ -96,7 +97,7 @@ public class EventsController : ControllerBase
     /// Delete an event (Organizer/Admin only). Fails if bookings already exist.
     /// </summary>
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin,Organizer")]
+    [Authorize(Roles = $"{Roles.Admin},{Roles.Organizer}")]
     public async Task<IActionResult> DeleteEvent(
     Guid id,
     [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
