@@ -2,6 +2,7 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.Features.Bookings.Queries;
+using EventTicketing.Presentation.Models.Requests;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -80,10 +81,5 @@ namespace EventTicketing.Presentation.Controllers
             var result = await _mediator.Send(query);
             return Ok(result);
         }
-
-        /// <summary>
-        /// Request body for creating a new booking.
-        /// </summary>
-        public record CreateBookingRequest(Guid EventId, Guid TicketTypeId, int Quantity);
     }
 }
