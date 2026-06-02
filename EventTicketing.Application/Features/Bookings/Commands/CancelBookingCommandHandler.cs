@@ -13,13 +13,13 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
     private readonly IBookingRepository _bookingRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
-    private readonly BookingCancellationService _cancellationService;
+    private readonly IBookingCancellationService _cancellationService;
 
     public CancelBookingCommandHandler(
         IBookingRepository bookingRepo,
         IUnitOfWork uow,
         ICurrentUserService currentUserService,
-        BookingCancellationService cancellationService)
+        IBookingCancellationService cancellationService)
     {
         _bookingRepo = bookingRepo;
         _uow = uow;

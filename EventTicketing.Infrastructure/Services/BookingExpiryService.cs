@@ -38,7 +38,7 @@ public class BookingExpiryService : IBookingExpiryService
         {
             using var scope = _scopeFactory.CreateScope();
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var cancellationService = scope.ServiceProvider.GetRequiredService<BookingCancellationService>();
+            var cancellationService = scope.ServiceProvider.GetRequiredService<IBookingCancellationService>();
 
             var now = _timeProvider.GetUtcNow();
 

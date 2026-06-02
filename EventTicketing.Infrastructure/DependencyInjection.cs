@@ -4,6 +4,7 @@ using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Domain;
 using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
@@ -98,6 +99,8 @@ namespace EventTicketing.Infrastructure
 
             services.AddSingleton<IDistributedLock, RedisLockService>();
 
+            services.AddDomainServices();
+
             services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
             services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
             services.AddScoped<OutboxProcessorJob>();
@@ -111,28 +114,10 @@ namespace EventTicketing.Infrastructure
             services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
             services.Configure<ConcurrencyRetryOptions>(configuration.GetSection(ConcurrencyRetryOptions.Position));
 
-            // Удалить:
-            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
-            // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));   // для идемпотентных команд
-
-            // Оставить/добавить:
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>)); // IIdempotentCommand<T>
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));           // ITransactionalCommand (не idempotent)
             services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-
-            // Если есть не‑идемпотентные команды с IConcurrentCommand, можно добавить ScopedRetryBehavior отдельно,
-            // но в текущем проекте таких нет.
-
-            // ===== CRITICAL: registration order matters for concurrency retry =====
-            // ScopedRetryBehavior must be registered BEFORE TransactionBehavior
-            // so that each retry attempt gets a fresh transaction instead of
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
-            //services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentCommandBehavior<,>));
 
             return services;
         }

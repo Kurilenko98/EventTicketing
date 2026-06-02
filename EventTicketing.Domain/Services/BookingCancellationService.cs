@@ -5,7 +5,7 @@ namespace EventTicketing.Domain.Services;
 /// <summary>
 /// Domain service for coordinating cancellations and expirations of reservations.
 /// </summary>
-public class BookingCancellationService
+internal sealed class BookingCancellationService : IBookingCancellationService
 {
     public void CancelBooking(Booking booking)
     {
