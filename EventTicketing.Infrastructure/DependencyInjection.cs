@@ -1,5 +1,4 @@
-﻿using EventTicketing.Application.Common.Behaviors;
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
 using EventTicketing.Application.Features.Events.Queries;
@@ -21,99 +20,93 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
-using System.Reflection;
-using System.Text;
 
-namespace EventTicketing.Infrastructure
+namespace EventTicketing.Infrastructure;
+
+public static class DependencyInjection
 {
-    public static class DependencyInjection
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+        // 1. Системные сервисы управления контекстом
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+
+        // 2. Персистентность данных (PostgreSQL & Identity)
+        services.AddDbContext<AppDbContext>((serviceProvider, options) =>
+            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+
+        services.AddIdentity<ApplicationUser, IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
+
+        services.AddScoped<IDbInitializer, DbInitializerService>();
+        services.AddHostedService<DbInitializer>();
+        services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
+
+        // 3. Безопасность и криптография (JWT)
+        var jwtKey = configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Критическая ошибка: Клавиша JWT Key не найдена в конфигурации.");
+
+        services.AddAuthentication(options =>
         {
-            services.AddHttpContextAccessor();
-            services.AddScoped<ICurrentUserService, CurrentUserService>();
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer();
 
+        services.AddAuthorization();
+        services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
-            services.AddDbContext<AppDbContext>((serviceProvider, options) =>
-                options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+        // 4. Строго типизированные параметры (Options)
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
+        services.Configure<ConcurrencyRetryOptions>(configuration.GetSection(ConcurrencyRetryOptions.Position));
+        services.Configure<RedisOptions>(options =>
+        {
+            options.InstanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";
+        });
 
-            services.AddIdentity<ApplicationUser, IdentityRole<Guid>>()
-                .AddEntityFrameworkStores<AppDbContext>()
-                .AddDefaultTokenProviders();
+        // 5. Распределенное кэширование и блокировки (Redis)
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var configStr = configuration.GetConnectionString("Redis")!;
+            var config = ConfigurationOptions.Parse(configStr);
+            config.AbortOnConnectFail = false;
+            config.ConnectRetry = 5;
+            return ConnectionMultiplexer.Connect(config);
+        });
 
-            var jwtSettings = configuration.GetSection("Jwt");
-            var jwtKey = configuration["Jwt:Key"]
-    ?? throw new InvalidOperationException("JWT Key is not configured in appsettings or environment.");
-            var key = Encoding.UTF8.GetBytes(jwtKey);
+        services.AddScoped<ICacheService, RedisCacheService>();
+        services.AddSingleton<IDistributedLock, RedisLockService>();
 
-            services.AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-            })
-            .AddJwtBearer(); 
+        // 6. Реализации интерфейсов доступа к данным (Repositories & Unit of Work)
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-            services.AddAuthorization();
+        // 7. Подключение доменных сервисов ядра
+        services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
+        services.AddDomainServices();
 
-            services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
+        // 8. Обработка очередей сообщений и фоновые задачи (Outbox / Inbox)
+        services.AddScoped<IBookingExpiryService, BookingExpiryService>();
+        services.AddTransient<IdempotentKeyCleanupJob>();
+        services.AddTransient<CleanupOldOutboxMessagesJob>();
+        services.AddScoped<OutboxProcessorJob>();
 
-            services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        // Аспект дедупликации входящих сообщений (Inbox Pattern)
+        services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
 
-            services.AddScoped<IDbInitializer, DbInitializerService>();
-            services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
-            services.AddHostedService<DbInitializer>();
-            services.AddScoped<IBookingExpiryService, BookingExpiryService>();
-            services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
-            services.Configure<RedisOptions>(options =>
-            {
-                var instanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";
-                options.InstanceName = instanceName;
-            });
+        // 9. Наращивание конвейера MediatR инфраструктурными компонентами.
+        // Порядок регистрации строго детерминирует порядок выполнения сквозной логики.
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>));
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
 
-            services.AddSingleton<IConnectionMultiplexer>(sp =>
-            {
-                var configStr = configuration.GetConnectionString("Redis")!;
-                var config = ConfigurationOptions.Parse(configStr);
-                config.AbortOnConnectFail = false;
-                config.ConnectRetry = 5;
-                return ConnectionMultiplexer.Connect(config);
-            });
+        // Провайдеры тегов кэширования
+        services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
-            services.AddScoped<ICacheService, RedisCacheService>();
-            services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
-            // Репозитории
-            services.AddScoped<IBookingRepository, BookingRepository>();
-            services.AddScoped<IEventRepository, EventRepository>();
-            services.AddScoped<IUnitOfWork, UnitOfWork>();
-
-
-            services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
-
-            services.AddTransient<IdempotentKeyCleanupJob>();
-            services.AddTransient<CleanupOldOutboxMessagesJob>();
-
-            services.AddSingleton<IDistributedLock, RedisLockService>();
-
-            services.AddDomainServices();
-
-            services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
-            services.AddScoped<OutboxProcessorJob>();
-
-            services.AddMediatR(cfg =>
-    cfg.RegisterServicesFromAssemblies(
-        Assembly.GetExecutingAssembly(),
-        typeof(Application.DependencyInjection).Assembly));
-
-            // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
-            services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
-            services.Configure<ConcurrencyRetryOptions>(configuration.GetSection(ConcurrencyRetryOptions.Position));
-
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ValidationBehavior<,>));
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>)); // IIdempotentCommand<T>
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));           // ITransactionalCommand (не idempotent)
-            services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
-
-            return services;
-        }
+        return services;
     }
 }

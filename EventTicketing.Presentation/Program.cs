@@ -5,20 +5,17 @@ using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Presentation.ExceptionHandling;
 using Hangfire;
 using Hangfire.PostgreSql;
-using HealthChecks.Redis;
 using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 using Serilog;
-using System.IO;
 using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ===== Strict configuration validation (Fail Fast) =====
-var jwtSection = builder.Configuration.GetSection("Jwt");
+// =========================================================================
+// 1. Строгая валидация конфигурации (Fail-Fast паттерн)
+// =========================================================================
 builder.Services.AddOptions<JwtSettings>()
     .BindConfiguration("Jwt")
     .Validate(settings =>
@@ -28,9 +25,12 @@ builder.Services.AddOptions<JwtSettings>()
         if (settings.Key.Length < 32)
             return false;
         return true;
-    }, "JWT Key is missing, placeholder, or too short.")
+    }, "Критическая ошибка: JWT Key отсутствует, содержит placeholder или слишком короткий (минимум 32 символа).")
     .ValidateOnStart();
 
+// =========================================================================
+// 2. Системное логирование (Serilog в качестве основного провайдера)
+// =========================================================================
 builder.Host.UseSerilog((context, config) =>
 {
     config.ReadFrom.Configuration(context.Configuration)
@@ -38,11 +38,20 @@ builder.Host.UseSerilog((context, config) =>
           .WriteTo.Console();
 });
 
-// ===== Services =====
+// =========================================================================
+// 3. Регистрация базовых компонентов ядра (Framework Services)
+// =========================================================================
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton(TimeProvider.System);
+
+// Маршрутизация ошибок через специализированный middleware-компонент
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
+// =========================================================================
+// 4. Сторонние интеграции и планировщики (Hangfire & CORS)
+// =========================================================================
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(options =>
         options.UseNpgsqlConnection(builder.Configuration.GetConnectionString("DefaultConnection"))));
@@ -58,16 +67,21 @@ builder.Services.AddCors(options =>
         }
         else
         {
-            // Production – жёсткая проверка
+            // Промышленная политика — строгий белый список хостов
             var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?
                 .Split(',', StringSplitOptions.RemoveEmptyEntries);
+
             if (allowedOrigins is null || allowedOrigins.Length == 0)
-                throw new InvalidOperationException("CORS AllowedOrigins must be configured in Production environment.");
+                throw new InvalidOperationException("Критическая ошибка безопасности: CORS AllowedOrigins должен быть настроен для Production среды.");
+
             policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader();
         }
     });
 });
 
+// =========================================================================
+// 5. Документирование API (Swagger/OpenAPI)
+// =========================================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -75,7 +89,7 @@ builder.Services.AddSwaggerGen(c =>
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Description = "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token",
+        Description = "JWT Authorization header using the Bearer scheme. Example: 'Bearer {token}'",
         Name = "Authorization",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.ApiKey,
@@ -102,12 +116,26 @@ builder.Services.AddSwaggerGen(c =>
     c.IncludeXmlComments(xmlPath);
 });
 
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton(TimeProvider.System);
-
-builder.Services.AddInfrastructure(builder.Configuration);
+// =========================================================================
+// ЦЕНТРАЛИЗОВАННАЯ ИНИЦИАЛИЗАЦИЯ МЕДИАТОРА (Composition Root)
+// =========================================================================
+// Сканирование сборок выполняется строго в точке сборки хоста. Это позволяет
+// зарегистрировать Query/Command хэндлеры из обеих сборок, сохраняя чистоту границ.
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
+    typeof(EventTicketing.Application.DependencyInjection).Assembly,
+    typeof(EventTicketing.Infrastructure.DependencyInjection).Assembly
+));
+// =========================================================================
+// 6. Инициализация слоев Чистой Архитектуры (Clean Architecture Layers)
+// =========================================================================
+// ВАЖНО: Порядок вызовов критичен! Сначала регистрируется Application, 
+// чтобы ValidationBehavior занял первое место в DI-цепочке MediatR Pipeline.
 builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
+// =========================================================================
+// 7. Мониторинг работоспособности (Health Checks)
+// =========================================================================
 builder.Services.AddHealthChecks()
     .AddNpgSql(
         builder.Configuration.GetConnectionString("DefaultConnection")!,
@@ -119,18 +147,27 @@ builder.Services.AddHealthChecks()
         name: "redis",
         tags: new[] { "cache" });
 
+// =========================================================================
+// 8. Воркеры и фоновые демоны (Background Hosted Services)
+// =========================================================================
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddHostedService<BookingExpiryBackgroundService>();
 
+// Сборка приложения
 var app = builder.Build();
 
-// ===== HTTP Pipeline =====
+// =========================================================================
+// HTTP МАРШРУТИЗАЦИЯ И MIDDLEWARE PIPELINE
+// =========================================================================
+
+// 1. Окружение разработчика
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// 2. Сквозное логирование HTTP-запросов (Serilog Diagnostic Context)
 app.UseSerilogRequestLogging(options =>
 {
     options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
@@ -140,11 +177,15 @@ app.UseSerilogRequestLogging(options =>
     };
 });
 
+// 3. Безопасность и Глобальная обработка ошибок
 app.UseCors("Default");
-app.UseExceptionHandler();
+app.UseExceptionHandler(); // Перехватывает исключения и трансформирует в RFC 7807 Problem Details
+
+// 4. Идентификация и Контроль доступа
 app.UseAuthentication();
 app.UseAuthorization();
 
+// 5. Конфигурация распределенного планировщика задач (Hangfire Dashboard & Cron Jobs)
 if (!app.Environment.IsEnvironment("Testing"))
 {
     app.UseHangfireDashboard("/hangfire", new DashboardOptions
@@ -152,7 +193,7 @@ if (!app.Environment.IsEnvironment("Testing"))
         Authorization = new[] { new HangfireAuthorizationFilter() }
     });
 
-    // Административные задачи, выполняемые раз в сутки ночью
+    // Регламентные административные задачи (Каждую ночь в 03:00)
     RecurringJob.AddOrUpdate<IdempotentKeyCleanupJob>(
         "cleanup-idempotent-keys",
         job => job.CleanupAsync(CancellationToken.None),
@@ -164,7 +205,7 @@ if (!app.Environment.IsEnvironment("Testing"))
         "0 3 * * *");
 }
 
-
+// 6. Конечные точки (Endpoints Mapping)
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     Predicate = _ => true,
@@ -173,9 +214,11 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 
 app.MapControllers();
 
+// Запуск приложения
 app.Run();
 
 /// <summary>
-/// Application entry point. Exposed as public partial class for integration test access.
+/// Точка входа приложения. Сделана public partial для предоставления доступа 
+/// сборке интеграционных тестов (WebApplicationFactory).
 /// </summary>
 public partial class Program { }
