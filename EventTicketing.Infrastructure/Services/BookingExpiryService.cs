@@ -1,8 +1,8 @@
-﻿// EventTicketing.Infrastructure/Services/BookingExpiryService.cs
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Services;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using System.Data;
@@ -11,24 +11,22 @@ namespace EventTicketing.Infrastructure.Services;
 
 public class BookingExpiryService : IBookingExpiryService
 {
-    private const int BatchSize = 100;
+    private const int MicroBatchSize = 10;
     private const int MaxRetries = 3;
+    private const int RetryDelayMs = 100;
 
-    private readonly AppDbContext _context;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BookingExpiryService> _logger;
-    private readonly BookingCancellationService _cancellationService;
 
     public BookingExpiryService(
-        AppDbContext context,
+        IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
-        ILogger<BookingExpiryService> logger,
-        BookingCancellationService cancellationService)
+        ILogger<BookingExpiryService> logger)
     {
-        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _cancellationService = cancellationService ?? throw new ArgumentNullException(nameof(cancellationService));
     }
 
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct)
@@ -36,84 +34,91 @@ public class BookingExpiryService : IBookingExpiryService
         int totalProcessed = 0;
         bool hasMore = true;
 
-        while (hasMore)
+        while (hasMore && !ct.IsCancellationRequested)
         {
+            using var scope = _scopeFactory.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var cancellationService = scope.ServiceProvider.GetRequiredService<BookingCancellationService>();
+
             var now = _timeProvider.GetUtcNow();
-            int retry = 0;
-            bool processed = false;
 
-            while (!processed && retry < MaxRetries)
+            await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+            try
             {
-                await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+                var expiredBookingIds = await context.Database
+                    .SqlQueryRaw<Guid>(
+                        $@"
+                        SELECT b.""Id""
+                        FROM public.""Bookings"" b
+                        WHERE b.""Status"" = 'Pending' AND b.""ExpiresAt"" < @now
+                        ORDER BY b.""ExpiresAt""
+                        LIMIT {MicroBatchSize}
+                        FOR UPDATE SKIP LOCKED",
+                        new NpgsqlParameter("now", now))
+                    .ToListAsync(ct);
 
-                try
+                if (expiredBookingIds.Count == 0)
                 {
-                    var ids = await _context.Database
-                        .SqlQueryRaw<Guid>(
-                            $@"
-                            SELECT b.""Id""
-                            FROM public.""Bookings"" b
-                            WHERE b.""Status"" = 'Pending' AND b.""ExpiresAt"" < @now
-                            ORDER BY b.""ExpiresAt""
-                            LIMIT {BatchSize}
-                            FOR UPDATE SKIP LOCKED",
-                            new NpgsqlParameter("now", now))
-                        .ToListAsync(ct);
-
-                    if (ids.Count == 0)
-                    {
-                        await tx.RollbackAsync(ct);
-                        hasMore = false;
-                        processed = true;
-                        break;
-                    }
-
-                    hasMore = ids.Count == BatchSize;
-
-                    var bookings = await _context.Bookings
-                        .Where(b => ids.Contains(b.Id))
-                        .Include(b => b.Items)
-                            .ThenInclude(i => i.TicketType)
-                        .ToListAsync(ct);
-
-                    foreach (var booking in bookings)
-                    {
-                        _cancellationService.ExpireBooking(booking, now); // ВЫЗЫВАЕМ ПРАВИЛЬНЫЙ МЕТОД
-                    }
-
-                    await _context.SaveChangesAsync(ct);
+                    hasMore = false;
                     await tx.CommitAsync(ct);
-
-                    totalProcessed += bookings.Count;
-                    processed = true;
-
-                    _context.ChangeTracker.Clear();
+                    break;
                 }
-                catch (DbUpdateConcurrencyException ex)
+
+                hasMore = expiredBookingIds.Count == MicroBatchSize;
+
+                var bookings = await context.Bookings
+                    .Where(b => expiredBookingIds.Contains(b.Id))
+                    .Include(b => b.Items)
+                        .ThenInclude(i => i.TicketType)
+                    .ToListAsync(ct);
+
+                foreach (var booking in bookings)
                 {
-                    await tx.RollbackAsync(ct);
-                    retry++;
-
-                    _logger.LogWarning(ex,
-                        "Concurrency conflict during expiry processing (attempt {Retry}/{MaxRetries})",
-                        retry, MaxRetries);
-
-                    _context.ChangeTracker.Clear();
-
-                    if (retry >= MaxRetries)
-                    {
-                        _logger.LogError(ex, "Max retries exceeded for batch expiry. Some bookings may remain expired.");
-                        throw;
-                    }
-
-                    await Task.Delay(TimeSpan.FromMilliseconds(100 * retry), ct);
+                    cancellationService.ExpireBooking(booking, now);
+                    totalProcessed++;
                 }
+
+                await context.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+            }
+            catch (Exception ex) when (IsDeadlockOrLockException(ex, out var sqlState))
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogWarning(ex,
+                    "PostgreSQL lock conflict ({SqlState}) during micro-batch. Retrying next cycle.",
+                    sqlState);
+                await Task.Delay(RetryDelayMs, ct);
+                break;
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogWarning(ex, "Concurrency conflict during micro-batch save. Retrying next cycle.");
+                break;
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync(ct);
+                _logger.LogError(ex, "Critical error while processing expired bookings.");
+                throw;
             }
         }
 
         if (totalProcessed > 0)
-        {
             _logger.LogInformation("Expired bookings processed: {Count}", totalProcessed);
+    }
+
+    private static bool IsDeadlockOrLockException(Exception ex, out string? sqlState)
+    {
+        sqlState = null;
+        var postgresEx = ex as PostgresException ?? (ex as DbUpdateException)?.InnerException as PostgresException;
+
+        if (postgresEx != null && (postgresEx.SqlState == "40P01" || postgresEx.SqlState == "55P03"))
+        {
+            sqlState = postgresEx.SqlState;
+            return true;
         }
+
+        return false;
     }
 }
