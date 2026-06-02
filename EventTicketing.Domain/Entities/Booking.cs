@@ -36,7 +36,7 @@ namespace EventTicketing.Domain.Entities
             var item = new BookingItem(Id, ticketType, quantity);
             Items.Add(item);
         }
-        public void Cancel()
+        internal void Cancel()
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
                 throw new InvalidOperationException($"Cannot cancel booking with status {Status}.");
@@ -61,7 +61,7 @@ namespace EventTicketing.Domain.Entities
         /// </summary>
         /// <param name="now">Current time.</param>
         /// <returns>Identifiers of events whose capacity was affected.</returns>
-        public IReadOnlySet<Guid> Expire(DateTimeOffset now)
+        internal IReadOnlySet<Guid> Expire(DateTimeOffset now)
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
