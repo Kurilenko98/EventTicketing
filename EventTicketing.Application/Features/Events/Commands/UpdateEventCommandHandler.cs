@@ -59,9 +59,9 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
 
         await _uow.SaveChangesAsync(cancellationToken);
 
-        // Синхронная инвалидация кэша, чтобы тесты немедленно видели изменения
-        await _cacheService.RemoveAsync($"events:detail:{ev.Id}", cancellationToken);
-        await _cacheService.RemoveAsync($"events:list:*", cancellationToken); // упрощённый сброс списка
+        //// Синхронная инвалидация кэша, чтобы тесты немедленно видели изменения
+        //await _cacheService.RemoveAsync($"events:detail:{ev.Id}", cancellationToken);
+        //await _cacheService.RemoveAsync($"events:list:*", cancellationToken); // упрощённый сброс списка
         return Unit.Value;
     }
 }
