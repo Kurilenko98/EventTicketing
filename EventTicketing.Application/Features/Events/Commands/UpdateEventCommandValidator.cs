@@ -1,4 +1,5 @@
-﻿using FluentValidation;
+﻿using EventTicketing.Application.Common.Validation;
+using FluentValidation;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
@@ -20,5 +21,7 @@ public class UpdateEventCommandValidator : AbstractValidator<UpdateEventCommand>
             ticketType.RuleFor(t => t.Price).GreaterThan(0);
             ticketType.RuleFor(t => t.Quantity).GreaterThan(0);
         });
+        // Добавлено для проверки Idempotency-Key (уже существующее расширение)
+        RuleFor(x => x.IdempotencyKey).MustBeValidIdempotencyKey();
     }
 }

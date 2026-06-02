@@ -10,7 +10,6 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
-using static EventTicketing.Presentation.Controllers.BookingsController;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -59,7 +58,8 @@ public class CachingTests : IntegrationTestBase
             new List<TicketTypeCommandInput>
             {
                 new TicketTypeCommandInput(ticketType.Id, "VIP", 200, 5)
-            });
+            },
+            Guid.NewGuid().ToString());
 
         var updateResponse = await Client.PutWithIdempotencyAsync(
             $"/api/events/{ev.Id}",
@@ -121,7 +121,8 @@ public class CachingTests : IntegrationTestBase
             new List<TicketTypeCommandInput>
             {
                 new TicketTypeCommandInput(ticketTypeId, "Standard", 100, 5)
-            });
+            },
+            Guid.NewGuid().ToString());
 
         var updateResponse = await Client.PutWithIdempotencyAsync(
             $"/api/events/{eventId}",
@@ -151,7 +152,7 @@ public class CachingTests : IntegrationTestBase
             new List<TicketTypeCommandInput>
             {
                 new TicketTypeCommandInput(null, "NewType", 50, 10)
-            });
+            }, Guid.NewGuid().ToString());
         var updateResponse = await Client.PutWithIdempotencyAsync(
             $"/api/events/{eventId}",
             JsonContent.Create(updateCommand),
@@ -178,7 +179,7 @@ public class CachingTests : IntegrationTestBase
             new List<TicketTypeCommandInput>
             {
                 new TicketTypeCommandInput(ticketTypeId, "Standard", 100, 15)
-            });
+            }, Guid.NewGuid().ToString());
 
         var updateResponse = await Client.PutWithIdempotencyAsync(
             $"/api/events/{eventId}",

@@ -1,9 +1,9 @@
 ﻿using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.Presentation.Models.Requests;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
-using static EventTicketing.Presentation.Controllers.BookingsController;
 
 namespace EventTicketing.IntegrationTests;
 

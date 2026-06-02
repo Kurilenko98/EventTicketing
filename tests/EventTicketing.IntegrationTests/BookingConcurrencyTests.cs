@@ -1,10 +1,10 @@
 ﻿using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.IntegrationTests.Builders;
+using EventTicketing.Presentation.Models.Requests;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
-using static EventTicketing.Presentation.Controllers.BookingsController;
 
 namespace EventTicketing.IntegrationTests;
 

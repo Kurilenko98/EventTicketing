@@ -76,7 +76,8 @@ public class EventsController : ControllerBase
     /// </summary>
     [HttpPut("{id}")]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Organizer}")]
-    public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventRequest request)
+    public async Task<IActionResult> UpdateEvent(Guid id, [FromBody] UpdateEventRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey)
     {
         var command = new UpdateEventCommand(
             id,
@@ -87,7 +88,8 @@ public class EventsController : ControllerBase
             request.Location,
             request.TicketTypes
                 .Select(t => new TicketTypeCommandInput(t.Id, t.Name, t.Price, t.Quantity))
-                .ToList());
+                .ToList(),
+            idempotencyKey ?? string.Empty);
 
         await _mediator.Send(command);
         return NoContent();

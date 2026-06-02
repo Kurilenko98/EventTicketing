@@ -10,6 +10,8 @@ public record UpdateEventCommand(
     DateTimeOffset StartDate,
     DateTimeOffset EndDate,
     string Location,
-    List<TicketTypeCommandInput> TicketTypes) : IRequest<Unit>, IConcurrentCommand;
+    List<TicketTypeCommandInput> TicketTypes,
+    string IdempotencyKey
+) : IRequest<Unit>, IIdempotentCommand;
 
 public record TicketTypeCommandInput(Guid? Id, string Name, decimal Price, int Quantity);

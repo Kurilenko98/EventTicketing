@@ -89,6 +89,9 @@ public class EventConcurrencyTests : IntegrationTestBase
         messageB.Headers.Add("X-User-Id", adminId.ToString());
         messageB.Headers.Add("X-Roles", Roles.Admin);
 
+        messageA.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        messageB.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+
         // Act – параллельная отправка в Kestrel
         var taskA = Client.SendAsync(messageA);
         var taskB = Client.SendAsync(messageB);

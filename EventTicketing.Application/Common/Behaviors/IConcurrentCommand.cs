@@ -1,8 +1,6 @@
-﻿using MediatR;
-
-namespace EventTicketing.Application.Common.Behaviors;
+﻿namespace EventTicketing.Application.Common.Behaviors;
 
 /// <summary>
 /// Marker interface for commands that require optimistic concurrency retry.
 /// </summary>
-public interface IConcurrentCommand : IBaseRequest { }
+//public interface IConcurrentCommand : IBaseRequest { }

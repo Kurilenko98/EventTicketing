@@ -11,13 +11,14 @@ public class UpdateEventCommandValidatorTests
     public void Should_BeValid_WithCorrectData()
     {
         var command = new UpdateEventCommand(
-            Guid.NewGuid(),
-            "Title",
-            "Desc",
-            DateTime.UtcNow.AddDays(1),
-            DateTime.UtcNow.AddDays(2),
-            "Loc",
-            new List<TicketTypeCommandInput> { new TicketTypeCommandInput(Guid.NewGuid(), "Type", 100, 10) });
+    Guid.NewGuid(),
+    "Title",
+    "Desc",
+    DateTime.UtcNow.AddDays(1),
+    DateTime.UtcNow.AddDays(2),
+    "Loc",
+    new List<TicketTypeCommandInput> { new TicketTypeCommandInput(Guid.NewGuid(), "Type", 100, 10) },
+    Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -33,7 +34,8 @@ public class UpdateEventCommandValidatorTests
             DateTime.UtcNow.AddDays(1),
             DateTime.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeCommandInput>());
+            new List<TicketTypeCommandInput>(),
+            Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeFalse();

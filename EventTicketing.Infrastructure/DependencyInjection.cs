@@ -8,6 +8,7 @@ using EventTicketing.Infrastructure.Auth;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
+using EventTicketing.Infrastructure.Configurations;
 using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Repositories;
@@ -108,7 +109,7 @@ namespace EventTicketing.Infrastructure
 
             // Thread-safe: RandomNumberGenerator.GetBytes is safe for concurrent use.
             services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
-
+            services.Configure<ConcurrencyRetryOptions>(configuration.GetSection(ConcurrencyRetryOptions.Position));
 
             // Удалить:
             // services.AddTransient(typeof(IPipelineBehavior<,>), typeof(ScopedRetryBehavior<,>));
