@@ -76,7 +76,7 @@ namespace EventTicketing.Presentation.Controllers
         [HttpGet]
         public async Task<ActionResult<PaginatedList<BookingSummaryDto>>> GetMyBookings([FromQuery] int pageNumber = 1, [FromQuery] int pageSize = 20)
         {
-            var userId = _currentUserService.GetRequiredUserId(); // внедрите ICurrentUserService в конструктор
+            var userId = _currentUserService.GetRequiredUserId();
             var query = new GetMyBookingsQuery(userId, pageNumber, pageSize);
             var result = await _mediator.Send(query);
             return Ok(result);

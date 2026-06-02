@@ -28,6 +28,10 @@
 		<PackageReference Include="Scrutor" Version="5.0.2" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <Folder Include="Search\" />
+	</ItemGroup>
+
 	<PropertyGroup>
 		<TargetFramework>net9.0</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>

@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
-using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Application.Common.Options;
@@ -13,7 +12,6 @@ using EventTicketing.Infrastructure.Configurations;
 using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Repositories;
-using EventTicketing.Infrastructure.Search;
 using EventTicketing.Infrastructure.Services;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -87,9 +85,6 @@ namespace EventTicketing.Infrastructure
             services.AddScoped<IBookingRepository, BookingRepository>();
             services.AddScoped<IEventRepository, EventRepository>();
             services.AddScoped<IUnitOfWork, UnitOfWork>();
-            services.AddScoped<IReadDbContext, ReadDbContext>();
-
-            services.AddScoped<IIdempotencyService, IdempotencyService>();
 
 
             services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
@@ -101,7 +96,6 @@ namespace EventTicketing.Infrastructure
 
             services.AddDomainServices();
 
-            services.AddScoped<IEventSearchProvider, PostgreSqlEventSearchProvider>();
             services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
             services.AddScoped<OutboxProcessorJob>();
 
