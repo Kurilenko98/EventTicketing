@@ -14,15 +14,15 @@ public class CleanupOldOutboxMessagesJobTests : IntegrationTestBase
     public async Task CleanupAsync_ShouldRemoveProcessedMessagesOlderThan7Days()
     {
         // Arrange
-        var oldProcessed = new OutboxMessage("TestType", "{}", TimeProvider.GetUtcNow() );
+        var oldProcessed = new OutboxMessage(Guid.NewGuid(), "TestType", "{}", TimeProvider.GetUtcNow());
         oldProcessed.MarkAsProcessed(TimeProvider.GetUtcNow());
         typeof(OutboxMessage).GetProperty(nameof(OutboxMessage.CreatedAt))
             ?.SetValue(oldProcessed, DateTimeOffset.UtcNow.AddDays(-10));
 
-        var newProcessed = new OutboxMessage("TestType", "{}", TimeProvider.GetUtcNow());
+        var newProcessed = new OutboxMessage(Guid.NewGuid(), "TestType", "{}", TimeProvider.GetUtcNow());
         newProcessed.MarkAsProcessed(TimeProvider.GetUtcNow());
 
-        var pendingMessage = new OutboxMessage("TestType", "{}", TimeProvider.GetUtcNow());
+        var pendingMessage = new OutboxMessage(Guid.NewGuid(), "TestType", "{}", TimeProvider.GetUtcNow());
 
         await ExecuteDbContextAsync(async db =>
         {

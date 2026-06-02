@@ -3,7 +3,8 @@ using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
-public record BookingCancelledEvent(
-    Guid BookingId,
-    IReadOnlyList<BookingItemInfo> Items,
-    Guid MessageId = default) : INotification, IHasMessageId;
+public record BookingCancelledEvent(Guid BookingId, IReadOnlyList<BookingItemInfo> Items)
+    : INotification, IHasMessageId
+{
+    public Guid MessageId { get; init; } = Guid.NewGuid();
+}

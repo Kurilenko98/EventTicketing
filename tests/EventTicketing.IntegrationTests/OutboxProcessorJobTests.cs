@@ -6,7 +6,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
-using Xunit;
 
 namespace EventTicketing.IntegrationTests;
 
@@ -23,9 +22,9 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         var ticketIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
         var evt = new BookingConfirmedEvent(bookingId, userId, ticketIds);
 
-        // Важно: ключ из реестра, а не AssemblyQualifiedName
         var key = EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent));
         var message = new OutboxMessage(
+            Guid.NewGuid(), // <-- добавлен Id
             key,
             JsonSerializer.Serialize(evt),
             TimeProvider.GetUtcNow());
@@ -49,6 +48,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             processed!.Error.Should().BeNull();
         });
     }
+
     [Fact]
     public async Task ProcessAsync_WithParallelInstances_EachMessageProcessedOnce()
     {
@@ -63,6 +63,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
                     Guid.NewGuid(),
                     new List<Guid> { Guid.NewGuid() });
                 var msg = new OutboxMessage(
+                    evt.MessageId,   // ← ИСПРАВЛЕНО
                     EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
                     JsonSerializer.Serialize(evt),
                     TimeProvider.GetUtcNow());
@@ -72,7 +73,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             await db.SaveChangesAsync();
         });
 
-        // Act – каждый job работает в изолированном Scope, scope живёт до завершения задач
+        // Act
         await using var scope1 = Factory.Services.CreateAsyncScope();
         await using var scope2 = Factory.Services.CreateAsyncScope();
 
@@ -94,6 +95,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
             statuses.Should().AllBeEquivalentTo(OutboxMessageStatus.Processed);
         });
     }
+
     [Fact]
     public async Task ProcessAsync_ShouldRecoverStaleMessages()
     {
@@ -101,10 +103,11 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         await ExecuteDbContextAsync(async db =>
         {
             var evt = new BookingConfirmedEvent(
-    Guid.NewGuid(),
-    Guid.NewGuid(),
-    new List<Guid> { Guid.NewGuid() });
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                new List<Guid> { Guid.NewGuid() });
             var msg = new OutboxMessage(
+                Guid.NewGuid(), // <-- добавлен Id
                 EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
                 JsonSerializer.Serialize(evt),
                 TimeProvider.GetUtcNow());

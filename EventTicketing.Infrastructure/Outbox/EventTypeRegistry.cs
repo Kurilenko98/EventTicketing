@@ -1,4 +1,5 @@
-﻿using MediatR;
+﻿using EventTicketing.Domain.Events;
+using MediatR;
 using System.Reflection;
 using System.Text.Json;
 
@@ -9,6 +10,13 @@ public static class EventTypeRegistry
     private static readonly Dictionary<string, (Type Type, Func<JsonElement, object>? Migrator)> _registry;
     private static readonly Dictionary<Type, string> _typeToKey;
 
+    // Единые опции десериализации: не зависят от регистра, чтобы читать
+    // сообщения, записанные как в PascalCase, так и в CamelCase.
+    private static readonly JsonSerializerOptions _deserializerOptions = new()
+    {
+        PropertyNameCaseInsensitive = true
+    };
+
     static EventTypeRegistry()
     {
         _registry = new Dictionary<string, (Type, Func<JsonElement, object>?)>();
@@ -16,7 +24,7 @@ public static class EventTypeRegistry
 
         try
         {
-            var domainAssembly = Assembly.Load("EventTicketing.Domain");
+            var domainAssembly = typeof(BookingConfirmedEvent).Assembly; // вместо строки
 
             var eventTypes = domainAssembly.GetTypes()
                 .Where(t => typeof(INotification).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)
@@ -79,7 +87,9 @@ public static class EventTypeRegistry
             return entry.Migrator.Invoke(document.RootElement);
         }
 
-        object? result = JsonSerializer.Deserialize(jsonData, entry.Type);
+        // Используем PropertyNameCaseInsensitive, чтобы корректно читать
+        // как "MessageId" (PascalCase), так и "messageId" (CamelCase)
+        object? result = JsonSerializer.Deserialize(jsonData, entry.Type, _deserializerOptions);
         return result ?? throw new InvalidOperationException($"Null result during deserialization of outbox key: {key}");
     }
 }

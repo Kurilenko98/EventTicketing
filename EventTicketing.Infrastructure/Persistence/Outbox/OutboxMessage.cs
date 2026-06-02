@@ -14,9 +14,9 @@ public class OutboxMessage
     public OutboxMessageStatus Status { get; private set; } = OutboxMessageStatus.Pending;
     public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
-    public OutboxMessage(string type, string data, DateTimeOffset createdAt)
+    public OutboxMessage(Guid id, string type, string data, DateTimeOffset createdAt)
     {
-        Id = Guid.NewGuid();
+        Id = id;
         Type = type;
         Data = data;
         CreatedAt = createdAt;
@@ -43,10 +43,6 @@ public class OutboxMessage
         ProcessingStartedAt = null;
         Error = Truncate(error, MaxErrorLength);
         RetryCount++;
-    }
-    internal void SetData(string data)
-    {
-        Data = data ?? throw new ArgumentNullException(nameof(data));
     }
 
     private static string Truncate(string value, int maxLength)

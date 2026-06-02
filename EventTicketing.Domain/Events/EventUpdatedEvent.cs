@@ -3,4 +3,8 @@ using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
-public record EventUpdatedEvent(Guid EventId, Guid MessageId = default) : INotification, IHasMessageId;
+public record EventUpdatedEvent(Guid EventId)
+    : INotification, IHasMessageId
+{
+    public Guid MessageId { get; init; } = Guid.NewGuid();
+}

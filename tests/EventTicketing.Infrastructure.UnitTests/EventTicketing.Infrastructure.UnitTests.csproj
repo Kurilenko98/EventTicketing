@@ -20,4 +20,8 @@
 		<ProjectReference Include="..\..\EventTicketing.Infrastructure\EventTicketing.Infrastructure.csproj" />
 		<ProjectReference Include="..\..\EventTicketing.Application\EventTicketing.Application.csproj" />
 	</ItemGroup>
+
+	<ItemGroup>
+	  <Folder Include="Behaviors\" />
+	</ItemGroup>
 </Project>

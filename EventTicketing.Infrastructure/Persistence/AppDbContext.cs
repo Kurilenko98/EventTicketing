@@ -6,9 +6,11 @@ using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc; // для JsonOptions
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 using System.Data;
 using System.Text.Json;
 
@@ -17,15 +19,20 @@ namespace EventTicketing.Infrastructure.Persistence;
 public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>
 {
     private readonly TimeProvider _timeProvider;
+    private readonly JsonSerializerOptions _jsonSerializerOptions;
     private EfTransaction? _currentTransactionWrapper;
     public ITransaction? CurrentTransaction => _currentTransactionWrapper;
 
-
-    public AppDbContext(DbContextOptions<AppDbContext> options, TimeProvider timeProvider) : base(options)
+    public AppDbContext(
+        DbContextOptions<AppDbContext> options,
+        TimeProvider timeProvider,
+        IOptions<JsonOptions> jsonOptions) : base(options)
     {
         _timeProvider = timeProvider;
+        _jsonSerializerOptions = jsonOptions.Value.JsonSerializerOptions;
     }
 
+    // DbSet'ы (без изменений)
     public DbSet<Event> Events { get; set; }
     public DbSet<TicketType> TicketTypes { get; set; }
     public DbSet<Booking> Bookings { get; set; }
@@ -38,16 +45,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public async Task<ITransaction> BeginTransactionAsync(IsolationLevel isolationLevel, CancellationToken cancellationToken = default)
     {
         if (_currentTransactionWrapper is not null)
-        {
             return _currentTransactionWrapper;
-        }
 
         IDbContextTransaction tx = await Database.BeginTransactionAsync(isolationLevel, cancellationToken);
         _currentTransactionWrapper = new EfTransaction(tx, () => _currentTransactionWrapper = null);
         return _currentTransactionWrapper;
     }
-
-    // ===== Переопределённые SaveChanges с Outbox =====
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -74,50 +77,28 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
             foreach (var domainEvent in events)
             {
-                var now = _timeProvider.GetUtcNow();
                 var eventType = domainEvent.GetType();
                 var key = EventTypeRegistry.GetKey(eventType);
+                var now = _timeProvider.GetUtcNow();
 
-                // Явно генерируем сквозной идентификатор сообщения
-                var messageId = Guid.NewGuid();
+                var messageId = domainEvent is IHasMessageId hasId ? hasId.MessageId : Guid.NewGuid();
 
-                var outboxMessage = new OutboxMessage(key, "{}", now);
-
-                // Устанавливаем сгенерированный ID в сущность OutboxMessage
-                var outboxIdProp = outboxMessage.GetType().GetProperty("Id");
-                if (outboxIdProp != null && outboxIdProp.CanWrite)
-                {
-                    outboxIdProp.SetValue(outboxMessage, messageId);
-                }
-                else
-                {
-                    // Если Id недоступен через рефлексию, используем значение, заданное конструктором (уже Guid.NewGuid())
-                    messageId = outboxMessage.Id;
-                }
-
-                // Проставляем этот же MessageId в доменное событие
-                if (domainEvent is IHasMessageId)
-                {
-                    var prop = eventType.GetProperty(nameof(IHasMessageId.MessageId));
-                    if (prop != null && prop.CanWrite)
-                    {
-                        prop.SetValue(domainEvent, messageId);
-                    }
-                }
-
-                var serialized = JsonSerializer.Serialize(domainEvent, eventType);
-                outboxMessage.SetData(serialized); // предполагаем, что метод SetData уже добавлен
+                // ЕДИНЫЕ НАСТРОЙКИ СЕРИАЛИЗАЦИИ
+                var serialized = JsonSerializer.Serialize(domainEvent, eventType, _jsonSerializerOptions);
+                var outboxMessage = new OutboxMessage(messageId, key, serialized, now);
 
                 OutboxMessages.Add(outboxMessage);
             }
         }
     }
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         _ = builder.HasDefaultSchema("public");
         base.OnModelCreating(builder);
         _ = builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         base.OnConfiguring(optionsBuilder);
