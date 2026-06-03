@@ -73,6 +73,9 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.Property<Guid>("BookingId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("PriceAtBooking")
                         .HasColumnType("decimal(18,2)");
 

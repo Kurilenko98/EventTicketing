@@ -1,4 +1,5 @@
-﻿using EventTicketing.Domain.Common;
+﻿// EventTicketing.Domain/Entities/Booking.cs
+using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
@@ -12,8 +13,12 @@ namespace EventTicketing.Domain.Entities
         public BookingStatus Status { get; private set; }
         public DateTimeOffset CreatedAt { get; private set; }
         public DateTimeOffset ExpiresAt { get; private set; }
-        public ICollection<BookingItem> Items { get; private set; } = new List<BookingItem>();
-        public ICollection<Ticket> Tickets { get; private set; } = new List<Ticket>();
+
+        private readonly List<BookingItem> _items = new();
+        private readonly List<Ticket> _tickets = new();
+
+        public IReadOnlyCollection<BookingItem> Items => _items.AsReadOnly();
+        public IReadOnlyCollection<Ticket> Tickets => _tickets.AsReadOnly();
 
         public Booking(Guid userId, DateTimeOffset createdAt, TimeSpan reservationDuration)
         {
@@ -34,8 +39,9 @@ namespace EventTicketing.Domain.Entities
                 throw new InvalidOperationException("Cannot modify a booking that is not in Pending status.");
 
             var item = new BookingItem(Id, ticketType, quantity);
-            Items.Add(item);
+            _items.Add(item);
         }
+
         internal void Cancel()
         {
             if (Status != BookingStatus.Pending && Status != BookingStatus.Confirmed)
@@ -43,25 +49,21 @@ namespace EventTicketing.Domain.Entities
 
             if (Status == BookingStatus.Confirmed)
             {
-                foreach (var ticket in Tickets)
+                foreach (var ticket in _tickets)
                     ticket.Refund();
             }
 
-            // Освобождение билетов выполняется доменным сервисом BookingCancellationService
-            AddDomainEvent(new BookingCancelledEvent(
-                Id,
-                Items.Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity)).ToList().AsReadOnly()));
+            var itemsInfo = new List<BookingItemInfo>(_items.Count);
+            foreach (var item in _items)
+            {
+                itemsInfo.Add(new BookingItemInfo(item.TicketTypeId, item.Quantity));
+            }
 
+            AddDomainEvent(new BookingCancelledEvent(Id, itemsInfo.AsReadOnly()));
             Status = BookingStatus.Cancelled;
         }
 
-        /// <summary>
-        /// Marks the booking as expired.
-        /// Requires <see cref="Items"/> with <see cref="BookingItem.TicketType"/> to be loaded.
-        /// </summary>
-        /// <param name="now">Current time.</param>
-        /// <returns>Identifiers of events whose capacity was affected.</returns>
-        internal IReadOnlySet<Guid> Expire(DateTimeOffset now)
+        internal void Expire(DateTimeOffset now)
         {
             if (Status != BookingStatus.Pending)
                 throw new InvalidOperationException($"Cannot expire booking with status {Status}.");
@@ -70,18 +72,17 @@ namespace EventTicketing.Domain.Entities
 
             Status = BookingStatus.Expired;
 
-            var affectedEventIds = Items
-                .Where(i => i.TicketType is not null)
-                .Select(i => i.TicketType!.EventId)
-                .ToHashSet();
+            // Однопроходной сбор данных с предвыделенной ёмкостью
+            var affectedEventIds = new HashSet<Guid>(_items.Count);
+            var itemsInfo = new List<BookingItemInfo>(_items.Count);
 
-            var itemsInfo = Items
-                .Select(i => new BookingItemInfo(i.TicketTypeId, i.Quantity))
-                .ToList();
+            foreach (var item in _items)
+            {
+                affectedEventIds.Add(item.EventId);       // автономно, без TicketType
+                itemsInfo.Add(new BookingItemInfo(item.TicketTypeId, item.Quantity));
+            }
 
             AddDomainEvent(new BookingExpiredEvent(Id, itemsInfo, affectedEventIds));
-
-            return affectedEventIds;
         }
 
         public void Confirm(DateTimeOffset confirmedAt, IReadOnlyList<string> ticketNumbers)
@@ -91,60 +92,32 @@ namespace EventTicketing.Domain.Entities
             if (confirmedAt > ExpiresAt)
                 throw new InvalidOperationException("Booking has expired.");
 
-            int expectedCount = Items.Sum(i => i.Quantity);
+            int expectedCount = _items.Sum(i => i.Quantity);
             if (ticketNumbers.Count != expectedCount)
                 throw new ArgumentException(
                     $"Expected {expectedCount} ticket numbers but received {ticketNumbers.Count}.");
 
             Status = BookingStatus.Confirmed;
             GenerateTickets(ticketNumbers);
-            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, Tickets.Select(t => t.Id).ToList().AsReadOnly()));
+            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, _tickets.Select(t => t.Id).ToList().AsReadOnly()));
         }
 
         private void GenerateTickets(IReadOnlyList<string> ticketNumbers)
         {
             int index = 0;
-            foreach (var item in Items)
+            foreach (var item in _items)
             {
                 for (int i = 0; i < item.Quantity; i++)
                 {
-                    Tickets.Add(new Ticket(ticketNumbers[index++], Id, item.TicketTypeId));
+                    _tickets.Add(new Ticket(ticketNumbers[index++], Id, item.TicketTypeId));
                 }
             }
         }
+
         public void EnsureCanBeManagedBy(Guid userId, bool isAdmin)
         {
             if (UserId != userId && !isAdmin)
                 throw new UnauthorizedDomainException("You do not have permission to manage this booking.");
         }
     }
-
-
-        public class BookingItem : BaseEntity
-        {
-            public Guid Id { get; private set; }
-            public Guid BookingId { get; private set; }
-            public Booking Booking { get; private set; } = null!;
-            public Guid TicketTypeId { get; private set; }
-            public int Quantity { get; private set; }
-            public decimal PriceAtBooking { get; private set; }
-            public string TicketTypeNameAtBooking { get; private set; } = null!;
-            public TicketType? TicketType { get; private set; }
-
-            private BookingItem() { }
-
-            public BookingItem(Guid bookingId, TicketType ticketType, int quantity)
-            {
-                ArgumentNullException.ThrowIfNull(ticketType);
-                if (quantity <= 0) throw new ArgumentException("Quantity must be positive.");
-
-                Id = Guid.NewGuid();
-                BookingId = bookingId;
-                TicketTypeId = ticketType.Id;
-                TicketType = ticketType;
-                Quantity = quantity;
-                PriceAtBooking = ticketType.Price;
-                TicketTypeNameAtBooking = ticketType.Name;
-            }
-        }
-    }
+}

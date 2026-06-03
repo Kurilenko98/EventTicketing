@@ -125,7 +125,8 @@ public class BookingTests
     public void Expire_WhenPending_GeneratesExpiredEventAndChangesStatus()
     {
         // Arrange
-        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var expectedEventId = Guid.NewGuid();
+        var ticketType = new TicketType("Standard", 100, 10, expectedEventId);
         var booking = CreateTestBooking();
         booking.AddItem(ticketType, 2);
 
@@ -133,19 +134,19 @@ public class BookingTests
         _timeProvider.SetUtcNow(now);
 
         // Act
-        var affectedEventIds = booking.Expire(now);
+        booking.Expire(now);
 
         // Assert
         Assert.Equal(BookingStatus.Expired, booking.Status);
-        Assert.Single(affectedEventIds);
-        Assert.Contains(ticketType.EventId, affectedEventIds);
 
         var evt = Assert.Single(booking.DomainEvents);
-        Assert.IsType<BookingExpiredEvent>(evt);
-        var expireEvent = (BookingExpiredEvent)evt;
-        Assert.Single(expireEvent.Items);
-        Assert.Equal(ticketType.Id, expireEvent.Items.First().TicketTypeId);
-        Assert.Equal(2, expireEvent.Items.First().Quantity);
+        var expireEvent = Assert.IsType<BookingExpiredEvent>(evt);
+
+        var itemInfo = Assert.Single(expireEvent.Items);
+        Assert.Equal(ticketType.Id, itemInfo.TicketTypeId);
+        Assert.Equal(2, itemInfo.Quantity);
+
+        Assert.Contains(expectedEventId, expireEvent.AffectedEventIds);
     }
     [Fact]
     public void EnsureCanBeManagedBy_OwnerOrAdmin_DoesNotThrow()
@@ -162,4 +163,5 @@ public class BookingTests
         var booking = CreateTestBooking();
         Assert.Throws<UnauthorizedDomainException>(() => booking.EnsureCanBeManagedBy(Guid.NewGuid(), false));
     }
+
 }
