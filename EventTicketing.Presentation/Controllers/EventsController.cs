@@ -36,13 +36,21 @@ public class EventsController : ControllerBase
     /// <summary>
     /// Retrieves a paginated list of events with optional filters.
     /// </summary>
-    /// <param name="query">Filter and pagination parameters.</param>
+    /// <param name="request">Filter and pagination parameters.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>200 OK with a paginated list of events.</returns>
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<PaginatedList<EventDto>>> GetEvents([FromQuery] GetEventsQuery query, CancellationToken ct)
+    public async Task<ActionResult<PaginatedList<EventDto>>> GetEvents([FromQuery] GetEventsRequest request, CancellationToken ct)
     {
+        var query = new GetEventsQuery(
+            request.PageNumber,
+            request.PageSize,
+            request.SearchTerm,
+            request.FromDate,
+            request.ToDate,
+            request.Location);
+
         var result = await _mediator.Send(query, ct);
         return Ok(result);
     }

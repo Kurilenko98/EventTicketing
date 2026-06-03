@@ -26,11 +26,11 @@ public class BookingRepository : IBookingRepository
     /// Explicitly registers tickets in EntityState.Added.
     /// EF Core treats client-generated Guid entities in tracked navigation collections
     /// as Modified rather than Added. See: https://github.com/dotnet/efcore/issues/15274
+    /// Uses AddRange for optimal batch processing.
     /// </summary>
     public void AddTickets(IEnumerable<Ticket> tickets)
     {
-        foreach (var ticket in tickets)
-            _context.Tickets.Add(ticket);
+        _context.Tickets.AddRange(tickets);
     }
 
     public void Add(Booking booking) => _context.Bookings.Add(booking);
