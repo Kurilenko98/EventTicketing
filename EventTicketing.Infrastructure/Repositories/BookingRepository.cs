@@ -1,4 +1,5 @@
-﻿using EventTicketing.Application.Common.Interfaces.Repositories;
+﻿// EventTicketing.Infrastructure/Repositories/BookingRepository.cs
+using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -20,10 +21,17 @@ public class BookingRepository : IBookingRepository
                 .ThenInclude(i => i.TicketType)
             .Include(b => b.Tickets)
             .FirstOrDefaultAsync(b => b.Id == id, ct);
+
+    /// <summary>
+    /// Explicitly registers tickets in EntityState.Added.
+    /// EF Core treats client-generated Guid entities in tracked navigation collections
+    /// as Modified rather than Added. See: https://github.com/dotnet/efcore/issues/15274
+    /// </summary>
     public void AddTickets(IEnumerable<Ticket> tickets)
     {
         foreach (var ticket in tickets)
-            _context.Tickets.Add(ticket); // Явный Add форсирует EntityState.Added → INSERT
+            _context.Tickets.Add(ticket);
     }
+
     public void Add(Booking booking) => _context.Bookings.Add(booking);
 }
