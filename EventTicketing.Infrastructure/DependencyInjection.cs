@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddSingleton<IDatabaseExceptionAnalyzer, PostgresDatabaseExceptionAnalyzer>();
 
         // 7. Подключение доменных сервисов ядра
         services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
