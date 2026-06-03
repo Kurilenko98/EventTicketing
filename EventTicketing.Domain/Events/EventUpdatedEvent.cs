@@ -3,6 +3,7 @@ using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
+[OutboxEventKey("EventUpdated")]
 public record EventUpdatedEvent(Guid EventId)
     : INotification, IHasMessageId
 {

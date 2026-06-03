@@ -10,6 +10,7 @@ using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Configurations;
 using EventTicketing.Infrastructure.Identity;
 using EventTicketing.Infrastructure.Options;
+using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Repositories;
 using EventTicketing.Infrastructure.Services;
@@ -21,6 +22,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using StackExchange.Redis;
+using System.Reflection;
 
 namespace EventTicketing.Infrastructure;
 
@@ -98,6 +100,22 @@ public static class DependencyInjection
         services.AddTransient<IdempotentKeyCleanupJob>();
         services.AddTransient<CleanupOldOutboxMessagesJob>();
         services.AddScoped<OutboxProcessorJob>();
+        // В Infrastructure/DependencyInjection.cs, секция «Обработка очередей...»
+        var infrastructureAssembly = Assembly.GetExecutingAssembly();
+        var migratorTypes = infrastructureAssembly.GetTypes()
+            .Where(t => typeof(IEventMigrator).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
+
+        foreach (var migratorType in migratorTypes)
+        {
+            services.AddSingleton(typeof(IEventMigrator), migratorType);
+        }
+
+        services.AddSingleton<IEventTypeRegistry>(sp =>
+        {
+            var jsonOptions = sp.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+            var migrators = sp.GetServices<IEventMigrator>();
+            return new EventTypeRegistry(jsonOptions, migrators);
+        });
 
         // Дедупликация входящих сообщений (Inbox Pattern)
         services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));

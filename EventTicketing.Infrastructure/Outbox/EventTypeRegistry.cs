@@ -1,95 +1,86 @@
-﻿using EventTicketing.Domain.Events;
+﻿using EventTicketing.Domain.Common;
 using MediatR;
 using System.Reflection;
 using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Outbox;
 
-public static class EventTypeRegistry
+public sealed class EventTypeRegistry : IEventTypeRegistry
 {
-    private static readonly Dictionary<string, (Type Type, Func<JsonElement, object>? Migrator)> _registry;
-    private static readonly Dictionary<Type, string> _typeToKey;
+    private readonly Dictionary<string, Type> _keyToType = new();
+    private readonly Dictionary<Type, string> _typeToKey = new();
+    private readonly Dictionary<string, Func<JsonElement, object>> _migrators = new();
+    private readonly JsonSerializerOptions _options;
 
-    // Единые опции десериализации: не зависят от регистра, чтобы читать
-    // сообщения, записанные как в PascalCase, так и в CamelCase.
-    private static readonly JsonSerializerOptions _deserializerOptions = new()
+    public EventTypeRegistry(
+        JsonSerializerOptions options,
+        IEnumerable<IEventMigrator> migrators)
     {
-        PropertyNameCaseInsensitive = true
-    };
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        ArgumentNullException.ThrowIfNull(migrators);
 
-    static EventTypeRegistry()
-    {
-        _registry = new Dictionary<string, (Type, Func<JsonElement, object>?)>();
-        _typeToKey = new Dictionary<Type, string>();
+        var domainAssembly = typeof(OutboxEventKeyAttribute).Assembly;
 
-        try
+        var eventTypes = domainAssembly.GetTypes()
+            .Where(t => typeof(INotification).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
+
+        foreach (var type in eventTypes)
         {
-            var domainAssembly = typeof(BookingConfirmedEvent).Assembly; // вместо строки
+            var attr = type.GetCustomAttribute<OutboxEventKeyAttribute>();
+            if (attr is null)
+                throw new InvalidOperationException(
+                    $"Domain event type '{type.FullName}' is missing required [OutboxEventKey] attribute.");
 
-            var eventTypes = domainAssembly.GetTypes()
-                .Where(t => typeof(INotification).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)
-                .ToList();
+            if (_keyToType.TryGetValue(attr.Key, out var existingType))
+                throw new InvalidOperationException(
+                    $"Duplicate OutboxEventKey '{attr.Key}' detected for types '{existingType.FullName}' and '{type.FullName}'.");
 
-            foreach (var type in eventTypes)
-            {
-                string key = type.Name.EndsWith("Event")
-                    ? type.Name[..^5]
-                    : type.Name;
-
-                if (_registry.ContainsKey(key))
-                    throw new InvalidOperationException(
-                        $"Duplicate event key '{key}' found for types '{_registry[key].Type.FullName}' and '{type.FullName}'.");
-
-                _registry[key] = (type, null);
-                _typeToKey[type] = key;
-            }
-
-            RegisterMigrators();
+            _keyToType[attr.Key] = type;
+            _typeToKey[type] = attr.Key;
         }
-        catch (Exception ex)
+
+        foreach (var migrator in migrators)
         {
-            throw new Exception("Critical error during EventTypeRegistry token initialization.", ex);
-        }
-    }
+            if (!_keyToType.ContainsKey(migrator.EventKey))
+                throw new InvalidOperationException(
+                    $"Migrator '{migrator.GetType().FullName}' targets an unknown EventKey '{migrator.EventKey}'.");
 
-    private static void RegisterMigrators()
-    {
-        var migratorTypes = Assembly.GetExecutingAssembly().GetTypes()
-            .Where(t => typeof(IEventMigrator).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
+            if (_migrators.ContainsKey(migrator.EventKey))
+                throw new InvalidOperationException(
+                    $"Duplicate migrator registration detected for EventKey '{migrator.EventKey}'.");
 
-        foreach (var migratorType in migratorTypes)
-        {
-            var migrator = (IEventMigrator)Activator.CreateInstance(migratorType)!;
-
-            if (_registry.TryGetValue(migrator.EventKey, out var entry))
-            {
-                _registry[migrator.EventKey] = (entry.Type, migrator.Migrate);
-            }
+            _migrators[migrator.EventKey] = migrator.Migrate;
         }
     }
 
-    public static string GetKey(Type eventType)
+    public string GetKey(Type eventType)
     {
-        if (!_typeToKey.TryGetValue(eventType, out string? key))
+        ArgumentNullException.ThrowIfNull(eventType);
+
+        if (!_typeToKey.TryGetValue(eventType, out var key))
             throw new KeyNotFoundException(
-                $"Event type '{eventType.Name}' is not registered. Ensure it implements INotification and is in the Domain assembly.");
+                $"Event type '{eventType.FullName}' is not registered or missing [OutboxEventKey] attribute.");
+
         return key;
     }
 
-    public static object Deserialize(string key, string jsonData)
+    public object Deserialize(string key, string jsonData)
     {
-        if (!_registry.TryGetValue(key, out var entry))
-            throw new KeyNotFoundException($"Outbox event key '{key}' is unknown.");
+        if (string.IsNullOrWhiteSpace(key))
+            throw new ArgumentException("Outbox event key cannot be null or whitespace.", nameof(key));
+        if (string.IsNullOrWhiteSpace(jsonData))
+            throw new ArgumentException("JSON payload cannot be null or whitespace.", nameof(jsonData));
 
-        if (entry.Migrator != null)
+        if (!_keyToType.TryGetValue(key, out var type))
+            throw new KeyNotFoundException($"Outbox event key '{key}' is unknown to the registry.");
+
+        if (_migrators.TryGetValue(key, out var migrateFunc))
         {
             using var document = JsonDocument.Parse(jsonData);
-            return entry.Migrator.Invoke(document.RootElement);
+            return migrateFunc(document.RootElement);
         }
 
-        // Используем PropertyNameCaseInsensitive, чтобы корректно читать
-        // как "MessageId" (PascalCase), так и "messageId" (CamelCase)
-        object? result = JsonSerializer.Deserialize(jsonData, entry.Type, _deserializerOptions);
-        return result ?? throw new InvalidOperationException($"Null result during deserialization of outbox key: {key}");
+        var result = JsonSerializer.Deserialize(jsonData, type, _options);
+        return result ?? throw new InvalidOperationException($"Deserialization returned null for event key '{key}'.");
     }
 }

@@ -1,4 +1,5 @@
-﻿using EventTicketing.Domain.Events;
+﻿// tests/EventTicketing.IntegrationTests/OutboxProcessorJobTests.cs
+using EventTicketing.Domain.Events;
 using EventTicketing.Infrastructure.BackgroundJobs;
 using EventTicketing.Infrastructure.Outbox;
 using EventTicketing.Infrastructure.Persistence.Outbox;
@@ -17,14 +18,15 @@ public class OutboxProcessorJobTests : IntegrationTestBase
     public async Task ProcessAsync_ShouldProcessBookingConfirmedEvent()
     {
         // Arrange
+        var registry = Services.GetRequiredService<IEventTypeRegistry>();
         var bookingId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var ticketIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() };
         var evt = new BookingConfirmedEvent(bookingId, userId, ticketIds);
 
-        var key = EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent));
+        var key = registry.GetKey(typeof(BookingConfirmedEvent));
         var message = new OutboxMessage(
-            Guid.NewGuid(), // <-- добавлен Id
+            Guid.NewGuid(),
             key,
             JsonSerializer.Serialize(evt),
             TimeProvider.GetUtcNow());
@@ -53,6 +55,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
     public async Task ProcessAsync_WithParallelInstances_EachMessageProcessedOnce()
     {
         // Arrange
+        var registry = Services.GetRequiredService<IEventTypeRegistry>();
         var messageIds = new List<Guid>();
         await ExecuteDbContextAsync(async db =>
         {
@@ -63,8 +66,8 @@ public class OutboxProcessorJobTests : IntegrationTestBase
                     Guid.NewGuid(),
                     new List<Guid> { Guid.NewGuid() });
                 var msg = new OutboxMessage(
-                    evt.MessageId,   // ← ИСПРАВЛЕНО
-                    EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
+                    evt.MessageId,
+                    registry.GetKey(typeof(BookingConfirmedEvent)),
                     JsonSerializer.Serialize(evt),
                     TimeProvider.GetUtcNow());
                 db.OutboxMessages.Add(msg);
@@ -99,7 +102,8 @@ public class OutboxProcessorJobTests : IntegrationTestBase
     [Fact]
     public async Task ProcessAsync_ShouldRecoverStaleMessages()
     {
-        // Arrange – создаём сообщение, зависшее в Processing 10 минут назад
+        // Arrange
+        var registry = Services.GetRequiredService<IEventTypeRegistry>();
         await ExecuteDbContextAsync(async db =>
         {
             var evt = new BookingConfirmedEvent(
@@ -107,8 +111,8 @@ public class OutboxProcessorJobTests : IntegrationTestBase
                 Guid.NewGuid(),
                 new List<Guid> { Guid.NewGuid() });
             var msg = new OutboxMessage(
-                Guid.NewGuid(), // <-- добавлен Id
-                EventTypeRegistry.GetKey(typeof(BookingConfirmedEvent)),
+                Guid.NewGuid(),
+                registry.GetKey(typeof(BookingConfirmedEvent)),
                 JsonSerializer.Serialize(evt),
                 TimeProvider.GetUtcNow());
             db.OutboxMessages.Add(msg);
@@ -118,7 +122,7 @@ public class OutboxProcessorJobTests : IntegrationTestBase
         var job = Services.GetRequiredService<OutboxProcessorJob>();
         await job.ProcessAsync();
 
-        // Assert – сообщение должно быть обработано
+        // Assert
         await ExecuteDbContextAsync(async db =>
         {
             var msg = await db.OutboxMessages.FirstAsync();

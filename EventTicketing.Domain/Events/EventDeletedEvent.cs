@@ -3,6 +3,7 @@ using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
+[OutboxEventKey("EventDeleted")]
 public record EventDeletedEvent(Guid EventId)
     : INotification, IHasMessageId
 {

@@ -19,16 +19,19 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     private readonly TimeProvider _timeProvider;
     private readonly JsonSerializerOptions _jsonSerializerOptions;
     private readonly SearchOptions _searchOptions;
+    private readonly IEventTypeRegistry _eventTypeRegistry;
 
     public AppDbContext(
         DbContextOptions<AppDbContext> options,
         TimeProvider timeProvider,
         IOptions<JsonOptions> jsonOptions,
-        IOptions<SearchOptions> searchOptions) : base(options)
+        IOptions<SearchOptions> searchOptions,
+        IEventTypeRegistry eventTypeRegistry) : base(options)
     {
         _timeProvider = timeProvider;
         _jsonSerializerOptions = jsonOptions.Value.JsonSerializerOptions;
         _searchOptions = searchOptions.Value;
+        _eventTypeRegistry = eventTypeRegistry;
     }
 
     public DbSet<Event> Events { get; set; }
@@ -66,7 +69,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
             foreach (var domainEvent in events)
             {
                 var eventType = domainEvent.GetType();
-                var key = EventTypeRegistry.GetKey(eventType);
+                var key = _eventTypeRegistry.GetKey(eventType);
                 var now = _timeProvider.GetUtcNow();
 
                 var messageId = domainEvent is IHasMessageId hasId ? hasId.MessageId : Guid.NewGuid();

@@ -17,15 +17,18 @@ public class OutboxProcessorJob
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OutboxProcessorJob> _logger;
+    private readonly IEventTypeRegistry _eventTypeRegistry;
 
     public OutboxProcessorJob(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
-        ILogger<OutboxProcessorJob> logger)
+        ILogger<OutboxProcessorJob> logger,
+        IEventTypeRegistry eventTypeRegistry)
     {
         _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _eventTypeRegistry = eventTypeRegistry;
     }
 
     public async Task ProcessAsync(CancellationToken ct = default)
@@ -103,7 +106,7 @@ public class OutboxProcessorJob
 
         try
         {
-            var domainEvent = EventTypeRegistry.Deserialize(message.Type, message.Data);
+            var domainEvent = _eventTypeRegistry.Deserialize(message.Type, message.Data);
 
             // Гарантируем простановку MessageId, если он отсутствует (для тестов/старых данных)
             if (domainEvent is IHasMessageId hasMsg && hasMsg.MessageId == Guid.Empty)

@@ -3,6 +3,7 @@ using MediatR;
 
 namespace EventTicketing.Domain.Events;
 
+[OutboxEventKey("EventCapacityChanged")]
 public record EventCapacityChangedEvent(Guid EventId)
     : INotification, IHasMessageId
 {
