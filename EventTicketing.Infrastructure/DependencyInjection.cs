@@ -42,12 +42,8 @@ public static class DependencyInjection
 
         services.AddScoped<IDbInitializer, DbInitializerService>();
         services.AddHostedService<DbInitializer>();
-        services.AddScoped<IChangeTrackerCleaner, ChangeTrackerCleaner>();
 
         // 3. Безопасность и криптография (JWT)
-        var jwtKey = configuration["Jwt:Key"]
-            ?? throw new InvalidOperationException("Критическая ошибка: Клавиша JWT Key не найдена в конфигурации.");
-
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -67,12 +63,18 @@ public static class DependencyInjection
         {
             options.InstanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";
         });
-        services.AddOptions<SearchOptions>().Bind(configuration.GetSection(SearchOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<SearchOptions>()
+            .Bind(configuration.GetSection(SearchOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
 
         // 5. Распределенное кэширование и блокировки (Redis)
         services.AddSingleton<IConnectionMultiplexer>(sp =>
         {
-            var configStr = configuration.GetConnectionString("Redis")!;
+            var redisOptions = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
+            var configStr = configuration.GetConnectionString("Redis")
+                ?? throw new InvalidOperationException("Redis connection string is missing.");
+
             var config = ConfigurationOptions.Parse(configStr);
             config.AbortOnConnectFail = false;
             config.ConnectRetry = 5;
@@ -97,14 +99,12 @@ public static class DependencyInjection
         services.AddTransient<CleanupOldOutboxMessagesJob>();
         services.AddScoped<OutboxProcessorJob>();
 
-        // Аспект дедупликации входящих сообщений (Inbox Pattern)
+        // Дедупликация входящих сообщений (Inbox Pattern)
         services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
 
-        // 9. Наращивание конвейера MediatR инфраструктурными компонентами.
-        // Порядок регистрации строго детерминирует порядок выполнения сквозной логики.
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>));
-        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(TransactionBehavior<,>));
+        // 9. Конвейер MediatR: кэширование первым, затем идемпотентность и транзакции
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>));
 
         // Провайдеры тегов кэширования
         services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
