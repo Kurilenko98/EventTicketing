@@ -1,5 +1,4 @@
-﻿// EventTicketing.Infrastructure/Queries/GetBookingByIdQueryHandler.cs
-using EventTicketing.Application.Features.Bookings.Queries;
+﻿using EventTicketing.Application.Features.Bookings.Queries;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
@@ -11,7 +10,8 @@ namespace EventTicketing.Infrastructure.Queries;
 public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
 {
     private readonly AppDbContext _context;
-    public GetBookingByIdQueryHandler(AppDbContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
+    public GetBookingByIdQueryHandler(AppDbContext context) =>
+        _context = context ?? throw new ArgumentNullException(nameof(context));
 
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken ct)
     {
@@ -22,7 +22,12 @@ public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, B
                 b.Status.ToString(),
                 b.CreatedAt,
                 b.ExpiresAt,
-                b.Items.Select(i => new BookingItemDto(i.TicketType!.Id, i.TicketType!.Name, i.Quantity, i.TicketType!.Price)).ToList(),
+                b.Items.Select(i => new BookingItemDto(
+                    i.TicketTypeId,
+                    i.TicketTypeNameAtBooking,
+                    i.Quantity,
+                    i.PriceAtBooking
+                )).ToList(),
                 b.Tickets.Select(t => new TicketDto(t.TicketNumber, t.Status.ToString())).ToList()
             ))
             .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);

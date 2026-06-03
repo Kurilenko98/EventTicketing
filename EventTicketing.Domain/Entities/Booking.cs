@@ -119,27 +119,32 @@ namespace EventTicketing.Domain.Entities
         }
     }
 
-    public class BookingItem : BaseEntity
-    {
-        public Guid Id { get; private set; }
-        public Guid BookingId { get; private set; }
-        public Booking Booking { get; private set; } = null!;
-        public Guid TicketTypeId { get; private set; }
-        public int Quantity { get; private set; }
-        public TicketType? TicketType { get; private set; }
 
-        private BookingItem() { }
-
-        public BookingItem(Guid bookingId, TicketType ticketType, int quantity)
+        public class BookingItem : BaseEntity
         {
-            ArgumentNullException.ThrowIfNull(ticketType);
-            if (quantity <= 0) throw new ArgumentException("Quantity must be positive.");
+            public Guid Id { get; private set; }
+            public Guid BookingId { get; private set; }
+            public Booking Booking { get; private set; } = null!;
+            public Guid TicketTypeId { get; private set; }
+            public int Quantity { get; private set; }
+            public decimal PriceAtBooking { get; private set; }
+            public string TicketTypeNameAtBooking { get; private set; } = null!;
+            public TicketType? TicketType { get; private set; }
 
-            Id = Guid.NewGuid();
-            BookingId = bookingId;
-            TicketTypeId = ticketType.Id;
-            TicketType = ticketType;
-            Quantity = quantity;
+            private BookingItem() { }
+
+            public BookingItem(Guid bookingId, TicketType ticketType, int quantity)
+            {
+                ArgumentNullException.ThrowIfNull(ticketType);
+                if (quantity <= 0) throw new ArgumentException("Quantity must be positive.");
+
+                Id = Guid.NewGuid();
+                BookingId = bookingId;
+                TicketTypeId = ticketType.Id;
+                TicketType = ticketType;
+                Quantity = quantity;
+                PriceAtBooking = ticketType.Price;
+                TicketTypeNameAtBooking = ticketType.Name;
+            }
         }
     }
-}

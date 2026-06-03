@@ -10,6 +10,12 @@ public class BookingItemConfiguration : IEntityTypeConfiguration<BookingItem>
     {
         builder.HasKey(bi => bi.Id);
         builder.Property(bi => bi.Quantity).IsRequired();
+        builder.Property(bi => bi.PriceAtBooking)
+               .IsRequired()
+               .HasColumnType("decimal(18,2)");
+        builder.Property(bi => bi.TicketTypeNameAtBooking)
+               .IsRequired()
+               .HasMaxLength(255);
 
         builder.HasOne(bi => bi.TicketType)
                .WithMany()

@@ -1,5 +1,4 @@
-﻿// EventTicketing.Infrastructure/Queries/GetMyBookingsQueryHandler.cs
-using EventTicketing.Application.Common.Models;
+﻿using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Queries;
 using EventTicketing.Infrastructure.Extensions;
 using EventTicketing.Infrastructure.Persistence;
@@ -11,7 +10,8 @@ namespace EventTicketing.Infrastructure.Queries;
 public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, PaginatedList<BookingSummaryDto>>
 {
     private readonly AppDbContext _context;
-    public GetMyBookingsQueryHandler(AppDbContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
+    public GetMyBookingsQueryHandler(AppDbContext context) =>
+        _context = context ?? throw new ArgumentNullException(nameof(context));
 
     public async Task<PaginatedList<BookingSummaryDto>> Handle(GetMyBookingsQuery request, CancellationToken ct)
     {
@@ -25,7 +25,7 @@ public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, Pag
                 b.CreatedAt,
                 b.ExpiresAt,
                 b.Items.Sum(i => i.Quantity),
-                b.Items.Sum(i => i.Quantity * i.TicketType!.Price)
+                b.Items.Sum(i => i.Quantity * i.PriceAtBooking)
             ));
 
         return await query.ToPaginatedListAsync(request.PageNumber, request.PageSize, ct);
