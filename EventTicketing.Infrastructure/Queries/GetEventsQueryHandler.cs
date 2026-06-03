@@ -2,23 +2,46 @@
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Infrastructure.Extensions;
+using EventTicketing.Infrastructure.Options;
 using EventTicketing.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using NpgsqlTypes;
 
 namespace EventTicketing.Infrastructure.Queries;
 
-public class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
+public sealed class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
 {
     private readonly AppDbContext _context;
-    public GetEventsQueryHandler(AppDbContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
+    private readonly SearchOptions _searchOptions;
+
+    public GetEventsQueryHandler(AppDbContext context, IOptions<SearchOptions> searchOptions)
+    {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _searchOptions = searchOptions?.Value ?? throw new ArgumentNullException(nameof(searchOptions));
+    }
 
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken ct)
     {
-        var query = _context.Events
-            .AsNoTracking()
-            .OrderBy(e => e.StartDate)
-            .AsQueryable();
+        var query = _context.Events.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(request.SearchTerm))
+        {
+            var tsQuery = EF.Functions.PlainToTsQuery(_searchOptions.TextSearchConfig, request.SearchTerm);
+            query = query.Where(e => EF.Property<NpgsqlTsVector>(e, "SearchVector")!.Matches(tsQuery));
+        }
+
+        if (request.FromDate.HasValue)
+            query = query.Where(e => e.StartDate >= request.FromDate.Value);
+
+        if (request.ToDate.HasValue)
+            query = query.Where(e => e.StartDate <= request.ToDate.Value);
+
+        if (!string.IsNullOrWhiteSpace(request.Location))
+            query = query.Where(e => EF.Functions.ILike(e.Location, $"%{request.Location}%"));
+
+        query = query.OrderBy(e => e.StartDate);
 
         var projected = query.Select(e => new EventDto(
             e.Id,

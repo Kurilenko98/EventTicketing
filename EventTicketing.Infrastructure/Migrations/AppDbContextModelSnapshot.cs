@@ -22,6 +22,7 @@ namespace EventTicketing.Infrastructure.Migrations
                 .HasAnnotation("ProductVersion", "9.0.5")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
+            NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.Booking", b =>
@@ -106,8 +107,8 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.Property<string>("Location")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("OrganizerId")
                         .HasColumnType("uuid");
@@ -127,6 +128,12 @@ namespace EventTicketing.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Location")
+                        .HasDatabaseName("IX_Events_Location_Trgm");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Location"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("Location"), new[] { "gin_trgm_ops" });
 
                     b.HasIndex("OrganizerId")
                         .HasDatabaseName("IX_Events_OrganizerId");

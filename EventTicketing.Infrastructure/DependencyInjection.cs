@@ -9,6 +9,7 @@ using EventTicketing.Infrastructure.Behaviors;
 using EventTicketing.Infrastructure.Caching;
 using EventTicketing.Infrastructure.Configurations;
 using EventTicketing.Infrastructure.Identity;
+using EventTicketing.Infrastructure.Options;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Repositories;
 using EventTicketing.Infrastructure.Services;
@@ -66,6 +67,7 @@ public static class DependencyInjection
         {
             options.InstanceName = configuration["Redis:InstanceName"] ?? "EventTicketing_";
         });
+        services.AddOptions<SearchOptions>().Bind(configuration.GetSection(SearchOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
 
         // 5. Распределенное кэширование и блокировки (Redis)
         services.AddSingleton<IConnectionMultiplexer>(sp =>

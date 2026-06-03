@@ -1,12 +1,15 @@
-﻿using EventTicketing.Application.Common.Interfaces;
+﻿// EventTicketing.Infrastructure/Persistence/AppDbContext.cs
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Identity;
+using EventTicketing.Infrastructure.Options;
 using EventTicketing.Infrastructure.Outbox;
+using EventTicketing.Infrastructure.Persistence.Configurations;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.AspNetCore.Mvc; // для JsonOptions
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -20,19 +23,21 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 {
     private readonly TimeProvider _timeProvider;
     private readonly JsonSerializerOptions _jsonSerializerOptions;
+    private readonly SearchOptions _searchOptions;
     private EfTransaction? _currentTransactionWrapper;
     public ITransaction? CurrentTransaction => _currentTransactionWrapper;
 
     public AppDbContext(
         DbContextOptions<AppDbContext> options,
         TimeProvider timeProvider,
-        IOptions<JsonOptions> jsonOptions) : base(options)
+        IOptions<JsonOptions> jsonOptions,
+        IOptions<SearchOptions> searchOptions) : base(options)
     {
         _timeProvider = timeProvider;
         _jsonSerializerOptions = jsonOptions.Value.JsonSerializerOptions;
+        _searchOptions = searchOptions.Value;
     }
 
-    // DbSet'ы (без изменений)
     public DbSet<Event> Events { get; set; }
     public DbSet<TicketType> TicketTypes { get; set; }
     public DbSet<Booking> Bookings { get; set; }
@@ -83,7 +88,6 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
                 var messageId = domainEvent is IHasMessageId hasId ? hasId.MessageId : Guid.NewGuid();
 
-                // ЕДИНЫЕ НАСТРОЙКИ СЕРИАЛИЗАЦИИ
                 var serialized = JsonSerializer.Serialize(domainEvent, eventType, _jsonSerializerOptions);
                 var outboxMessage = new OutboxMessage(messageId, key, serialized, now);
 
@@ -92,11 +96,23 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         }
     }
 
-    protected override void OnModelCreating(ModelBuilder builder)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        _ = builder.HasDefaultSchema("public");
-        base.OnModelCreating(builder);
-        _ = builder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        modelBuilder.HasPostgresExtension("pg_trgm");
+        modelBuilder.HasDefaultSchema("public");
+        base.OnModelCreating(modelBuilder);
+
+        // Применяем все конфигурации, кроме EventConfiguration (будет заменена параметризованной)
+        modelBuilder.ApplyConfiguration(new BookingConfiguration());
+        modelBuilder.ApplyConfiguration(new BookingItemConfiguration());
+        modelBuilder.ApplyConfiguration(new IdempotentRequestConfiguration());
+        modelBuilder.ApplyConfiguration(new InboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new TicketConfiguration());
+        modelBuilder.ApplyConfiguration(new TicketTypeConfiguration());
+
+        // Параметризованная конфигурация Event, использующая единый SearchOptions
+        modelBuilder.ApplyConfiguration(new EventConfiguration(_searchOptions));
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -104,7 +120,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
         base.OnConfiguring(optionsBuilder);
         if (!optionsBuilder.IsConfigured)
         {
-            _ = optionsBuilder.UseNpgsql(npgsqlOptions =>
+            optionsBuilder.UseNpgsql(npgsqlOptions =>
                 npgsqlOptions.EnableRetryOnFailure(
                     maxRetryCount: 3,
                     maxRetryDelay: TimeSpan.FromSeconds(10),

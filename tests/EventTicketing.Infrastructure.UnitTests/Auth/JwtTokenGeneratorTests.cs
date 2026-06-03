@@ -1,10 +1,8 @@
-﻿using EventTicketing.Infrastructure.Identity;
-using EventTicketing.Infrastructure.Auth;
+﻿using EventTicketing.Infrastructure.Auth;
+using EventTicketing.Infrastructure.Identity;
 using FluentAssertions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using Xunit;
 
 namespace EventTicketing.Infrastructure.UnitTests.Auth;
@@ -16,7 +14,7 @@ public class JwtTokenGeneratorTests
     {
         // Arrange
         var timeProvider = new FakeTimeProvider();
-        var jwtSettings = Options.Create(new JwtSettings
+        var jwtSettings = Microsoft.Extensions.Options.Options.Create(new JwtSettings
         {
             Key = "Test_Secret_Key_For_Integration_Tests_64bytes_1234567890!@#$%^&*()_+",
             Issuer = "TestIssuer",
