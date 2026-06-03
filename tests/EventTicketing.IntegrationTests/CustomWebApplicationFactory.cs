@@ -51,23 +51,16 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         builder.ConfigureAppConfiguration((context, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            { "Jwt:Key", "Test_Secret_Key_For_Integration_Tests_64bytes_1234567890!@#$%^&*()_+" }
+            {
+                { "Jwt:Key", "Test_Secret_Key_For_Integration_Tests_64bytes_1234567890!@#$%^&*()_+" }
+            });
         });
-        });
+
         builder.ConfigureTestServices(services =>
         {
-            builder.ConfigureServices(services =>
-            {
-                // Удаляем все фоновые службы
-                var hostedServices = services
-                    .Where(d => d.ServiceType == typeof(IHostedService))
-                    .ToList();
-                foreach (var service in hostedServices)
-                {
-                    services.Remove(service);
-                }
-            });
+            // Декларативное и чистое удаление всех фоновых воркеров
+            services.RemoveAll<IHostedService>();
+
             // Удаляем существующие регистрации DbContext
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<AppDbContext>();
@@ -101,14 +94,6 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
             .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
             services.AddAuthorization();
-            // Удаляем все Hosted Services, чтобы Hangfire и DbInitializer не стартовали в тестах
-            var hostedServiceDescriptors = services
-                .Where(d => d.ServiceType == typeof(IHostedService))
-                .ToList();
-            foreach (var descriptor in hostedServiceDescriptors)
-            {
-                services.Remove(descriptor);
-            }
 
             services.AddTransient<INotificationHandler<BookingConfirmedEvent>, TestBookingConfirmedEventHandler>();
 
@@ -127,16 +112,12 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
         HttpClient = CreateClient();
 
-        // Применяем миграции и сидируем роли ОДИН раз при старте фабрики
         using (var scope = Services.CreateScope())
         {
             var initializer = scope.ServiceProvider.GetRequiredService<IDbInitializer>();
-
-            // Один раз поднимаем схему и базовые данные при старте веб-фабрики
             await initializer.InitializeAsync();
         }
 
-        // Настройка Respawner для быстрой очистки данных между тестами
         _dbConnection = new Npgsql.NpgsqlConnection(_postgres.GetConnectionString());
         await _dbConnection.OpenAsync();
 
@@ -153,6 +134,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
     {
         await _respawner.ResetAsync(_dbConnection);
     }
+
     public new async Task DisposeAsync()
     {
         if (_dbConnection != null)
@@ -162,5 +144,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         await _redis.DisposeAsync();
 
         HttpClient?.Dispose();
+
+        // КРИТИЧЕСКИ ВАЖНО: Вызов базового механизма утилизации WebApplicationFactory.
+        // Без этого внутренний TestServer и контейнер приложения утекают в память.
+        await base.DisposeAsync();
     }
 }
