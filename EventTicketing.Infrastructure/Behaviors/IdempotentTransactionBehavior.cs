@@ -1,5 +1,6 @@
 ﻿using EventTicketing.Application.Common.Behaviors;
 using EventTicketing.Application.Common.Idempotency;
+using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Infrastructure.Configurations;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Persistence.Outbox;
@@ -24,6 +25,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     private static readonly TimeSpan LockTimeout = TimeSpan.FromMinutes(2);
 
     private readonly AppDbContext _db;
+    private readonly IUnitOfWork _uow;
     private readonly TimeProvider _timeProvider;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> _logger;
@@ -31,23 +33,23 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
 
     public IdempotentTransactionBehavior(
         AppDbContext db,
+        IUnitOfWork uow,
         TimeProvider timeProvider,
         IOptions<JsonOptions> jsonOptions,
         IOptions<ConcurrencyRetryOptions> retryOptions,
         ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> logger)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
+        _uow = uow ?? throw new ArgumentNullException(nameof(uow));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-        _jsonOptions = jsonOptions?.Value.JsonSerializerOptions
-                        ?? throw new ArgumentNullException(nameof(jsonOptions));
+        _jsonOptions = jsonOptions?.Value.JsonSerializerOptions ?? throw new ArgumentNullException(nameof(jsonOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         var opts = retryOptions.Value;
         _retryPipeline = new ResiliencePipelineBuilder<TResponse>()
             .AddRetry(new RetryStrategyOptions<TResponse>
             {
-                ShouldHandle = new PredicateBuilder<TResponse>()
-                    .Handle<DbUpdateConcurrencyException>(),
+                ShouldHandle = new PredicateBuilder<TResponse>().Handle<DbUpdateConcurrencyException>(),
                 MaxRetryAttempts = opts.MaxRetryAttempts,
                 Delay = TimeSpan.FromMilliseconds(opts.DelayMilliseconds),
                 BackoffType = DelayBackoffType.Exponential,
@@ -68,13 +70,14 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     {
         var key = request.IdempotencyKey;
 
+        // Быстрый оптимистичный short-circuit без открытия транзакции и соединений из пула
         var snapshot = await _db.Set<IdempotentRequest>()
             .AsNoTracking()
             .FirstOrDefaultAsync(r => r.Key == key, ct);
 
         if (snapshot is { Status: IdempotentRequestStatus.Completed })
         {
-            _logger.LogInformation("Idempotency cache hit for key {Key}.", key);
+            _logger.LogInformation("Idempotency cache hit (fast-path) for key {Key}.", key);
             return JsonSerializer.Deserialize<TResponse>(snapshot.ResponseJson, _jsonOptions)!;
         }
 
@@ -104,66 +107,86 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         var (key, nextDelegate) = state;
         var cancellationToken = pollyCtx.CancellationToken;
 
-        _logger.LogDebug("Executing idempotent transaction attempt for key {Key}.", key);
+        // Явное извлечение стратегии для совместимости с EnableRetryOnFailure
+        var strategy = _db.Database.CreateExecutionStrategy();
 
-        var entry = await _db.Set<IdempotentRequest>()
-            .FirstOrDefaultAsync(r => r.Key == key, cancellationToken);
-
-        var now = _timeProvider.GetUtcNow();
-
-        if (entry is not null)
+        return await strategy.ExecuteAsync(async () =>
         {
-            if (entry.Status == IdempotentRequestStatus.Completed)
-                return JsonSerializer.Deserialize<TResponse>(entry.ResponseJson, _jsonOptions)!;
-
-            if (!entry.CanBeRetried(now))
-                throw new IdempotencyConflictException(key);
-
-            entry.ResetLock(now, LockTimeout);
-        }
-        else
-        {
-            entry = new IdempotentRequest(key, now, LockTimeout);
-            _db.Set<IdempotentRequest>().Add(entry);
-        }
-
-        await using var tx = await _db.Database
-            .BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
-
-        try
-        {
-            var response = await nextDelegate();
-
-            entry.Complete(JsonSerializer.Serialize(response, _jsonOptions));
-
-            await _db.SaveChangesAsync(cancellationToken);
-            await tx.CommitAsync(cancellationToken);
-
-            return response;
-        }
-        catch (Exception ex)
-        {
-            await tx.RollbackAsync(cancellationToken);
-            _db.ChangeTracker.Clear();
-
-            if (ex is DbUpdateException dbUpdateEx &&
-                dbUpdateEx.InnerException is PostgresException pgEx &&
-                pgEx.SqlState == PostgresErrorCodes.UniqueViolation &&
-                string.Equals(pgEx.ConstraintName, IdempotencyDbConstraintName, StringComparison.OrdinalIgnoreCase))
+            await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+            try
             {
-                _logger.LogWarning("Idempotency unique violation hit for key {Key}. Resolving winner...", key);
-
-                var winner = await _db.Set<IdempotentRequest>()
-                    .AsNoTracking()
+                // Чтение строго внутри транзакционного контекста
+                var entry = await _db.Set<IdempotentRequest>()
                     .FirstOrDefaultAsync(r => r.Key == key, cancellationToken);
 
-                if (winner is { Status: IdempotentRequestStatus.Completed })
-                    return JsonSerializer.Deserialize<TResponse>(winner.ResponseJson, _jsonOptions)!;
+                var now = _timeProvider.GetUtcNow();
 
-                throw new IdempotencyConflictException(key);
+                if (entry is not null)
+                {
+                    if (entry.Status == IdempotentRequestStatus.Completed)
+                    {
+                        await tx.RollbackAsync(cancellationToken);
+                        return JsonSerializer.Deserialize<TResponse>(entry.ResponseJson, _jsonOptions)!;
+                    }
+
+                    if (!entry.CanBeRetried(now))
+                        throw new IdempotencyConflictException(key);
+
+                    entry.ResetLock(now, LockTimeout);
+                }
+                else
+                {
+                    entry = new IdempotentRequest(key, now, LockTimeout);
+                    _db.Set<IdempotentRequest>().Add(entry);
+                }
+
+                // ФАЗА 1: Ранний коммит стейта лога для сериализации параллельных потоков на уровне СУБД
+                await _db.SaveChangesAsync(cancellationToken);
+
+                // Выполнение основного доменного обработчика
+                var response = await nextDelegate();
+
+                // ФАЗА 2: Обновление статуса и сохранение агрегатов доменной логики
+                entry.Complete(JsonSerializer.Serialize(response, _jsonOptions));
+
+                await _db.SaveChangesAsync(cancellationToken);
+                await tx.CommitAsync(cancellationToken);
+
+                return response;
             }
+            catch (Exception ex)
+            {
+                try
+                {
+                    await tx.RollbackAsync(cancellationToken);
+                }
+                catch (Exception rollbackEx)
+                {
+                    _logger.LogError(rollbackEx, "Failed to rollback transaction for key {Key}.", key);
+                }
 
-            throw;
-        }
+                // Сброс состояния трекера EF Core для предотвращения утечки невалидных сущностей в Polly Retry
+                _db.ChangeTracker.Clear();
+
+                if (ex is DbUpdateException dbUpdateEx &&
+                    dbUpdateEx.InnerException is PostgresException pgEx &&
+                    pgEx.SqlState == PostgresErrorCodes.UniqueViolation &&
+                    string.Equals(pgEx.ConstraintName, IdempotencyDbConstraintName, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logger.LogWarning("Idempotency unique violation hit for key {Key}. Resolving winner...", key);
+
+                    var winner = await _db.Set<IdempotentRequest>()
+                        .AsNoTracking()
+                        .FirstOrDefaultAsync(r => r.Key == key, cancellationToken);
+
+                    if (winner is { Status: IdempotentRequestStatus.Completed })
+                        return JsonSerializer.Deserialize<TResponse>(winner.ResponseJson, _jsonOptions)!;
+
+                    throw new IdempotencyConflictException(key);
+                }
+
+                throw;
+            }
+        });
     }
 }
