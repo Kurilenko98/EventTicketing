@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Features.Bookings.Commands;
+using EventTicketing.Application.Features.Bookings.Validation;
 using FluentAssertions;
 
 namespace EventTicketing.Application.UnitTests.Validators;

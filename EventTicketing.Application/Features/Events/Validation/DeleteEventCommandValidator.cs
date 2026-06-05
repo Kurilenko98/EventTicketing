@@ -1,8 +1,8 @@
-﻿using EventTicketing.Application.Features.Events.Commands;
-using EventTicketing.Application.Common.Validation;
+﻿using EventTicketing.Application.Common.Validation;
+using EventTicketing.Application.Features.Events.Commands;
 using FluentValidation;
 
-namespace EventTicketing.Application.Validators;
+namespace EventTicketing.Application.Features.Events.Validation;
 
 public class DeleteEventCommandValidator : AbstractValidator<DeleteEventCommand>
 {

@@ -1,7 +1,8 @@
 ﻿// EventTicketing.Application/Features/Events/Queries/GetEventsQueryValidator.cs
+using EventTicketing.Application.Features.Events.Queries;
 using FluentValidation;
 
-namespace EventTicketing.Application.Features.Events.Queries;
+namespace EventTicketing.Application.Features.Events.Validation;
 
 public sealed class GetEventsQueryValidator : AbstractValidator<GetEventsQuery>
 {

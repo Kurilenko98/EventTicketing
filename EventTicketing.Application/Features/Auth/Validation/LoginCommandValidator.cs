@@ -1,7 +1,7 @@
 ﻿using EventTicketing.Application.Models.Auth;
 using FluentValidation;
 
-namespace EventTicketing.Application.Validators;
+namespace EventTicketing.Application.Features.Auth.Validation;
 
 public class LoginCommandValidator : AbstractValidator<LoginCommand>
 {

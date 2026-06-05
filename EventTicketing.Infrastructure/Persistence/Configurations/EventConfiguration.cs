@@ -1,4 +1,4 @@
-﻿// EventTicketing.Infrastructure/Persistence/Configurations/EventConfiguration.cs
+﻿using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Infrastructure.Options;
 using Microsoft.EntityFrameworkCore;
@@ -19,9 +19,9 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
     public void Configure(EntityTypeBuilder<Event> builder)
     {
         builder.HasKey(e => e.Id);
-        builder.Property(e => e.Title).IsRequired().HasMaxLength(200);
-        builder.Property(e => e.Description).HasMaxLength(2000);
-        builder.Property(e => e.Location).IsRequired().HasMaxLength(500);
+        builder.Property(e => e.Title).IsRequired().HasMaxLength(EventConstraints.TitleMaxLength);
+        builder.Property(e => e.Description).HasMaxLength(EventConstraints.DescriptionMaxLength);
+        builder.Property(e => e.Location).IsRequired().HasMaxLength(EventConstraints.LocationMaxLength);
         builder.Property(e => e.OrganizerId).IsRequired();
 
         builder.HasIndex(e => e.StartDate).HasDatabaseName("IX_Events_StartDate");
@@ -32,7 +32,6 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
               .HasForeignKey(tt => tt.EventId)
               .OnDelete(DeleteBehavior.Cascade);
 
-        // Вычисляемый столбец полнотекстового поиска с динамическим языком
         builder.Property<NpgsqlTsVector>("SearchVector")
               .HasColumnName("SearchVector")
               .HasComputedColumnSql(
@@ -44,7 +43,6 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
               .HasMethod("GIN")
               .HasDatabaseName("IX_Events_SearchVector");
 
-        // Триграммный индекс для ILIKE '%...%' по Location
         builder.HasIndex(e => e.Location)
               .HasMethod("gin")
               .HasOperators("gin_trgm_ops")

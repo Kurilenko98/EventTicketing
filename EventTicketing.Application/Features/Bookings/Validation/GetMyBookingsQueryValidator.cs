@@ -1,6 +1,7 @@
-﻿using FluentValidation;
+﻿using EventTicketing.Application.Features.Bookings.Queries;
+using FluentValidation;
 
-namespace EventTicketing.Application.Features.Bookings.Queries;
+namespace EventTicketing.Application.Features.Bookings.Validation;
 
 public class GetMyBookingsQueryValidator : AbstractValidator<GetMyBookingsQuery>
 {

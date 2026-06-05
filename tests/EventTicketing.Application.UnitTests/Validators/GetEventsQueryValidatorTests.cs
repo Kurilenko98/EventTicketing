@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Features.Events.Queries;
+using EventTicketing.Application.Features.Events.Validation;
 using FluentAssertions;
 using Xunit;
 

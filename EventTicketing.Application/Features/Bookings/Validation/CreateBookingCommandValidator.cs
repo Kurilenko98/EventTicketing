@@ -1,7 +1,8 @@
 ﻿using EventTicketing.Application.Common.Validation;
+using EventTicketing.Application.Features.Bookings.Commands;
 using FluentValidation;
 
-namespace EventTicketing.Application.Features.Bookings.Commands
+namespace EventTicketing.Application.Features.Bookings.Validation
 {
     public class CreateBookingCommandValidator : AbstractValidator<CreateBookingCommand>
     {

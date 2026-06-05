@@ -1,5 +1,5 @@
 ﻿using EventTicketing.Application.Features.Events.Commands;
-using EventTicketing.Application.Validators;
+using EventTicketing.Application.Features.Events.Validation;
 using FluentAssertions;
 using System;
 using System.Collections.Generic;
