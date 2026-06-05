@@ -7,16 +7,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Infrastructure.Queries;
 
-public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
+public sealed class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
 {
     private readonly AppDbContext _context;
-    public GetBookingByIdQueryHandler(AppDbContext context) =>
+
+    public GetBookingByIdQueryHandler(AppDbContext context)
+    {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+    }
 
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken ct)
     {
         var booking = await _context.Bookings
-            .AsNoTracking()
+            .Where(b => b.Id == request.BookingId &&
+                        (b.UserId == request.RequestingUserId || request.IsAdmin))
             .Select(b => new BookingDto(
                 b.Id,
                 b.Status.ToString(),
@@ -30,7 +34,7 @@ public class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, B
                 )).ToList(),
                 b.Tickets.Select(t => new TicketDto(t.TicketNumber, t.Status.ToString())).ToList()
             ))
-            .FirstOrDefaultAsync(b => b.Id == request.BookingId, ct);
+            .FirstOrDefaultAsync(ct);
 
         return booking ?? throw new EntityNotFoundException(nameof(Booking), request.BookingId);
     }
