@@ -388,6 +388,9 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Status", "RetryCount")
+                        .HasDatabaseName("IX_OutboxMessages_Status_RetryCount");
+
                     b.ToTable("OutboxMessages", "public");
                 });
 

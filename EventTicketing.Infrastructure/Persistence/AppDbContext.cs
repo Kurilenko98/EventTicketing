@@ -7,7 +7,6 @@ using EventTicketing.Infrastructure.Persistence.Configurations;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
@@ -24,12 +23,12 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public AppDbContext(
         DbContextOptions<AppDbContext> options,
         TimeProvider timeProvider,
-        IOptions<JsonOptions> jsonOptions,
+        InfrastructureJsonOptions jsonOptions,
         IOptions<SearchOptions> searchOptions,
         IEventTypeRegistry eventTypeRegistry) : base(options)
     {
         _timeProvider = timeProvider;
-        _jsonSerializerOptions = jsonOptions.Value.JsonSerializerOptions;
+        _jsonSerializerOptions = jsonOptions.SerializerOptions;
         _searchOptions = searchOptions.Value;
         _eventTypeRegistry = eventTypeRegistry;
     }

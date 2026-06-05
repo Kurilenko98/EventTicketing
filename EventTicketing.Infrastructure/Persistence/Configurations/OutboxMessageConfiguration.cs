@@ -17,7 +17,10 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
         builder.Property(m => m.RetryCount).IsRequired();
         builder.Property(m => m.ProcessingStartedAt);
 
-        // Enum хранится как строка
         builder.Property(m => m.Status).HasConversion<string>();
+
+        // Составной индекс для оптимальной выборки сообщений на обработку
+        builder.HasIndex(m => new { m.Status, m.RetryCount })
+               .HasDatabaseName("IX_OutboxMessages_Status_RetryCount");
     }
 }

@@ -33,6 +33,7 @@ public static class DependencyInjection
         // 1. Системные сервисы управления контекстом
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddSingleton(new InfrastructureJsonOptions());
 
         // 2. Персистентность данных (PostgreSQL & Identity)
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
