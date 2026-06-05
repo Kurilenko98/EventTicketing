@@ -104,6 +104,9 @@ public class GlobalExceptionHandler : IExceptionHandler
             case ResourceNotFoundException ex:
                 SetProblem(problemDetails, 404, "Resource not found", ex.Message, "15.5.5");
                 break;
+            case ServiceUnavailableException ex:
+                SetProblem(problemDetails, 503, "Service Unavailable", ex.Message, "15.6.4");
+                break;
 
 
             default:

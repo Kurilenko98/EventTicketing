@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton(new InfrastructureJsonOptions());
+        services.AddMemoryCache();
 
         // 2. Персистентность данных (PostgreSQL & Identity)
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
