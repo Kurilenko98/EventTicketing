@@ -108,17 +108,27 @@ public class OutboxProcessorJob
         {
             var domainEvent = _eventTypeRegistry.Deserialize(message.Type, message.Data);
 
-            // Гарантируем простановку MessageId, если он отсутствует (для тестов/старых данных)
+            // Если MessageId пустой — целостность данных нарушена, пропускаем сообщение
             if (domainEvent is IHasMessageId hasMsg && hasMsg.MessageId == Guid.Empty)
             {
-                var prop = domainEvent.GetType().GetProperty(nameof(IHasMessageId.MessageId));
-                if (prop != null && prop.CanWrite)
-                    prop.SetValue(domainEvent, message.Id);
+                _logger.LogCritical(
+                    "Data integrity violation: Outbox message {OutboxId} contains domain event with empty MessageId. " +
+                    "Message will be marked Failed and skipped.", messageId);
+
+                message.MarkAsFailed("Data integrity violation: empty MessageId in domain event.");
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                return;
             }
 
+            // АРХИТЕКТУРНЫЙ ИНВАРИАНТ: mediator.Publish выполняется внутри открытой транзакции.
+            // Все InboxMessage, добавленные декоратором, и бизнес-сущности накапливаются в Change Tracker.
             await mediator.Publish(domainEvent, ct);
 
+            // Обновляем статус Outbox-сообщения
             message.MarkAsProcessed(_timeProvider.GetUtcNow());
+
+            // Единственная точка фиксации всех изменений в рамках транзакции.
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 
@@ -127,11 +137,10 @@ public class OutboxProcessorJob
         catch (Exception ex)
         {
             await tx.RollbackAsync(ct);
-            _logger.LogError(ex, "Outbox message {Id} processing failed.", messageId);
+            _logger.LogError(ex, "Outbox message {Id} processing failed. Transaction rolled back.", messageId);
             await MarkAsFailedIsolatedAsync(messageId, ex.ToString());
         }
     }
-
     private async Task MarkAsFailedIsolatedAsync(Guid messageId, string error)
     {
         try

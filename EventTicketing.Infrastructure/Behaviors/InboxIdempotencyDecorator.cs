@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
-public class InboxIdempotencyDecorator<TNotification> : INotificationHandler<TNotification>
+public sealed class InboxIdempotencyDecorator<TNotification> : INotificationHandler<TNotification>
     where TNotification : INotification
 {
     private readonly INotificationHandler<TNotification> _inner;
@@ -29,16 +29,16 @@ public class InboxIdempotencyDecorator<TNotification> : INotificationHandler<TNo
 
     public async Task Handle(TNotification notification, CancellationToken ct)
     {
-        // Если нет интерфейса или MessageId не задан (прямой вызов/тесты) – пропускаем проверку
         if (notification is not IHasMessageId withId || withId.MessageId == Guid.Empty)
         {
+            // Прямой вызов или тестовые события без MessageId — пропускаем проверку
             await _inner.Handle(notification, ct);
             return;
         }
 
-        var handlerType = _inner.GetType().FullName!;
+        string handlerType = _inner.GetType().FullName!;
 
-        var alreadyProcessed = await _db.Set<InboxMessage>()
+        bool alreadyProcessed = await _db.Set<InboxMessage>()
             .AnyAsync(m => m.MessageId == withId.MessageId && m.HandlerType == handlerType, ct);
 
         if (alreadyProcessed)
@@ -50,6 +50,9 @@ public class InboxIdempotencyDecorator<TNotification> : INotificationHandler<TNo
 
         await _inner.Handle(notification, ct);
 
+        // Регистрация в Change Tracker. Фактическая фиксация произойдёт атомарно
+        // в OutboxProcessorJob.ProcessSingleMessageWithIsolationAsync вместе с
+        // изменением статуса OutboxMessage в рамках одной транзакции.
         _db.Set<InboxMessage>().Add(new InboxMessage(withId.MessageId, handlerType, _timeProvider.GetUtcNow()));
     }
 }
