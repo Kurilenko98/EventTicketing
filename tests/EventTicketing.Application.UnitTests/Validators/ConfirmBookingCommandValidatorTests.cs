@@ -11,7 +11,7 @@ public class ConfirmBookingCommandValidatorTests
     [Fact]
     public void Should_BeValid_WithCorrectData()
     {
-        var command = new ConfirmBookingCommand(Guid.NewGuid(),  Guid.NewGuid().ToString());
+        var command = new ConfirmBookingCommand(Guid.NewGuid(), Guid.NewGuid().ToString());
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
     }

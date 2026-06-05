@@ -72,4 +72,4 @@ public class RedisCacheService : ICacheService
     {
         return await _database.StringIncrementAsync(Prefixed(key));
     }
-} 
+}

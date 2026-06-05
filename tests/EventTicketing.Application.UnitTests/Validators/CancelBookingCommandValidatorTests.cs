@@ -11,7 +11,7 @@ public class CancelBookingCommandValidatorTests
     [Fact]
     public void Should_BeValid_WithCorrectIds()
     {
-        var command = new CancelBookingCommand( Guid.NewGuid(), Guid.NewGuid().ToString());
+        var command = new CancelBookingCommand(Guid.NewGuid(), Guid.NewGuid().ToString());
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
     }
@@ -37,7 +37,7 @@ public class CancelBookingCommandValidatorTests
     [Fact]
     public void Should_HaveError_WhenIdempotencyKeyNotGuid()
     {
-        var command = new CancelBookingCommand(Guid.NewGuid(),  "not-a-guid");
+        var command = new CancelBookingCommand(Guid.NewGuid(), "not-a-guid");
         var result = _validator.Validate(command);
         result.IsValid.Should().BeFalse();
         result.Errors.Should().Contain(e => e.PropertyName == "IdempotencyKey");

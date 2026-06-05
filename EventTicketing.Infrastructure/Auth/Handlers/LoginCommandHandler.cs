@@ -1,8 +1,8 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Models.Auth;
+using EventTicketing.Infrastructure.Identity;
 using MediatR;
 using Microsoft.AspNetCore.Identity;
-using EventTicketing.Infrastructure.Identity;
 
 
 namespace EventTicketing.Infrastructure.Auth.Handlers;

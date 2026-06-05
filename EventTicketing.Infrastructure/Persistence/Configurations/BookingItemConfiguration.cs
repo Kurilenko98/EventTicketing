@@ -17,7 +17,7 @@ public class BookingItemConfiguration : IEntityTypeConfiguration<BookingItem>
                .IsRequired()
                .HasMaxLength(255);
         builder.Property(bi => bi.EventId)
-               .IsRequired();                            
+               .IsRequired();
 
         builder.HasOne(bi => bi.TicketType)
                .WithMany()

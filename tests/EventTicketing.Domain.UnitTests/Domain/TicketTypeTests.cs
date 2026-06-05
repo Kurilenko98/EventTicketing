@@ -1,7 +1,7 @@
-﻿using Xunit;
-using EventTicketing.Domain.Entities;
+﻿using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using System;
+using Xunit;
 
 namespace EventTicketing.Domain.UnitTests;
 

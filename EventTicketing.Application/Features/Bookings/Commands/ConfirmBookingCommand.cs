@@ -8,7 +8,7 @@ public record ConfirmBookingCommand(
     string IdempotencyKey
 ) : IRequest<ConfirmBookingResult>, IIdempotentCommand<ConfirmBookingResult>;
 
-    /// <summary>
-    /// Result returned after confirming a booking.
-    /// </summary>
+/// <summary>
+/// Result returned after confirming a booking.
+/// </summary>
 public record ConfirmBookingResult(List<string> TicketNumbers);

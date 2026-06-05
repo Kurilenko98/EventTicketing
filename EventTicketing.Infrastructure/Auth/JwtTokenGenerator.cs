@@ -47,5 +47,5 @@ namespace EventTicketing.Infrastructure.Auth
         }
     }
 
-    
+
 }
