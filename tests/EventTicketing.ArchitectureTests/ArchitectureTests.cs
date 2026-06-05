@@ -1,7 +1,5 @@
-﻿using System;
-using System.Linq;
-using NetArchTest.Rules;
-using Xunit;
+﻿using NetArchTest.Rules;
+using System.Reflection;
 
 namespace EventTicketing.ArchitectureTests;
 
@@ -10,6 +8,12 @@ public class ArchitectureTests
     private const string DomainNamespace = "EventTicketing.Domain";
     private const string ApplicationNamespace = "EventTicketing.Application";
     private const string InfrastructureNamespace = "EventTicketing.Infrastructure";
+
+    private static readonly Assembly ApplicationAssembly = typeof(Application.DependencyInjection).Assembly;
+    private static readonly Assembly InfrastructureAssembly = typeof(Infrastructure.DependencyInjection).Assembly;
+
+    // Сборки, в которых могут быть объявлены обработчики MediatR
+    private static readonly List<Assembly> HandlerAssemblies = [ApplicationAssembly, InfrastructureAssembly];
 
     [Fact]
     public void Domain_Should_Not_Reference_Any_Infrastructure_Or_Application()
@@ -51,7 +55,7 @@ public class ArchitectureTests
     [Fact]
     public void Application_Should_Not_Reference_Infrastructure()
     {
-        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+        var result = Types.InAssembly(ApplicationAssembly)
             .That()
             .ResideInNamespace(ApplicationNamespace)
             .ShouldNot()
@@ -64,7 +68,7 @@ public class ArchitectureTests
     [Fact]
     public void Application_Should_Not_Reference_Npgsql()
     {
-        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+        var result = Types.InAssembly(ApplicationAssembly)
             .ShouldNot()
             .HaveDependencyOn("Npgsql")
             .GetResult();
@@ -75,7 +79,7 @@ public class ArchitectureTests
     [Fact]
     public void Handlers_Should_Be_Named_Handler()
     {
-        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+        var result = Types.InAssembly(ApplicationAssembly)
             .That()
             .ImplementInterface(typeof(MediatR.IRequestHandler<,>))
             .Should()
@@ -88,7 +92,7 @@ public class ArchitectureTests
     [Fact]
     public void Validators_Should_Be_Named_Validator()
     {
-        var result = Types.InAssembly(typeof(Application.DependencyInjection).Assembly)
+        var result = Types.InAssembly(ApplicationAssembly)
             .That()
             .ImplementInterface(typeof(FluentValidation.IValidator<>))
             .Should()
@@ -110,6 +114,7 @@ public class ArchitectureTests
 
         AssertResult(result, "Все API-контроллеры обязаны наследоваться от ControllerBase и иметь суффикс 'Controller'.");
     }
+
     [Fact]
     public void Domain_Should_Not_Contain_Infrastructure_Models()
     {
@@ -117,14 +122,15 @@ public class ArchitectureTests
             .Where(t => t.Namespace?.StartsWith("EventTicketing.Domain") == true);
 
         var forbiddenNames = new HashSet<string>
-    {
-        "OutboxMessage", "InboxMessage", "OutboxStatus",
-        "IdempotentRequest", "EventTypeRegistry"
-    };
+        {
+            "OutboxMessage", "InboxMessage", "OutboxStatus",
+            "IdempotentRequest", "EventTypeRegistry"
+        };
 
         var found = domainTypes.Where(t => forbiddenNames.Contains(t.Name)).ToList();
         Assert.Empty(found);
     }
+
     [Fact]
     public void Domain_Should_Not_Reference_Cryptography()
     {
@@ -137,9 +143,37 @@ public class ArchitectureTests
             "Domain layer must not depend on cryptographic primitives.");
     }
 
-    /// <summary>
-    /// Helper method for generating diagnostic messages when tests fail.
-    /// </summary>
+    // ------- Новые/исправленные тесты (Этап 2.5) -------
+
+    [Fact]
+    public void DomainEventHandlers_MustNot_DependOnHttpClients_AcrossAllLayers()
+    {
+        foreach (var assembly in HandlerAssemblies)
+        {
+            var result = Types.InAssembly(assembly)
+                .That()
+                .ImplementInterface(typeof(MediatR.INotificationHandler<>))
+                .ShouldNot()
+                .HaveDependencyOnAny("System.Net.Http", "Microsoft.Extensions.Http")
+                .GetResult();
+
+            AssertResult(result, $"В сборке [{assembly.GetName().Name}] обработчики доменных событий выполняются внутри транзакции БД и не должны иметь прямых зависимостей от HTTP-клиентов.");
+        }
+    }
+
+    [Fact]
+    public void DomainEventHandlers_MustNot_BeInExternalServicesNamespace()
+    {
+        var result = Types.InAssembly(InfrastructureAssembly)
+            .That()
+            .ImplementInterface(typeof(MediatR.INotificationHandler<>))
+            .ShouldNot()
+            .ResideInNamespace("EventTicketing.Infrastructure.ExternalServices")
+            .GetResult();
+
+        AssertResult(result, "Обработчики доменных событий не должны находиться в пространстве имён ExternalServices. Интеграции должны осуществляться изолированно.");
+    }
+
     private static void AssertResult(TestResult result, string errorMessagePrefix)
     {
         if (!result.IsSuccessful)

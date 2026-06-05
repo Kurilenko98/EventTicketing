@@ -42,6 +42,11 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
         if (booking.Status == BookingStatus.Confirmed)
         {
+            // Страховочный рубеж аппликативной идемпотентности.
+            // Срабатывает только если запись в IdempotentRequests была истечена/удалена
+            // (IdempotentTransactionBehavior обработал бы это раньше при наличии ключа).
+            // Намеренно не вызываем booking.Confirm(), не генерируем доменные события,
+            // не вызываем SaveChangesAsync — чистый read-only путь.
             var numbers = booking.Tickets.Select(t => t.TicketNumber).ToList();
             return new ConfirmBookingResult(numbers);
         }
