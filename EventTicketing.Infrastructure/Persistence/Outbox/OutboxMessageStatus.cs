@@ -4,5 +4,6 @@ public enum OutboxMessageStatus
 {
     Pending,
     Processing,
-    Processed
+    Processed,
+    Dead
 }

@@ -58,13 +58,14 @@ public class OutboxProcessorJob
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
+            // Статус Pending гарантирует, что RetryCount < MaxRetryCount согласно инварианту сущности OutboxMessage.
             var messages = await db.OutboxMessages
                 .FromSqlRaw(@"
-                    SELECT * FROM public.""OutboxMessages""
-                    WHERE ""Status"" = 'Pending' AND ""RetryCount"" < 3
-                    ORDER BY ""CreatedAt""
-                    LIMIT {0}
-                    FOR UPDATE SKIP LOCKED", BatchSize)
+                SELECT * FROM public.""OutboxMessages""
+                WHERE ""Status"" = 'Pending'
+                ORDER BY ""CreatedAt""
+                LIMIT {0}
+                FOR UPDATE SKIP LOCKED", BatchSize)
                 .ToListAsync(ct);
 
             if (messages.Count == 0)
@@ -87,7 +88,7 @@ public class OutboxProcessorJob
         catch (Exception ex)
         {
             await tx.RollbackAsync(ct);
-            _logger.LogError(ex, "Failed to claim outbox batch.");
+            _logger.LogError(ex, "Failed to claim outbox batch due to an infrastructure failure.");
             return [];
         }
     }
@@ -153,11 +154,20 @@ public class OutboxProcessorJob
             {
                 message.MarkAsFailed(error);
                 await db.SaveChangesAsync();
+
+                if (message.Status == OutboxMessageStatus.Dead)
+                {
+                    _logger.LogCritical(
+                        "Outbox message {Id} [Type: {MessageType}] permanently moved to Dead state. Error: {Error}",
+                        messageId,
+                        message.Type,
+                        error);
+                }
             }
         }
         catch (Exception ex)
         {
-            _logger.LogCritical(ex, "Fatal failure: unable to update status for message {Id}", messageId);
+            _logger.LogCritical(ex, "Fatal failure: unable to persist failure state for message {Id}", messageId);
         }
     }
 
