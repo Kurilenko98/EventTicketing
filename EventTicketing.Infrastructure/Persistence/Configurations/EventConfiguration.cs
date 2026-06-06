@@ -28,24 +28,27 @@ public class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.HasIndex(e => e.OrganizerId).HasDatabaseName("IX_Events_OrganizerId");
 
         builder.HasMany(e => e.TicketTypes)
-              .WithOne(tt => tt.Event)
-              .HasForeignKey(tt => tt.EventId)
-              .OnDelete(DeleteBehavior.Cascade);
+               .WithOne(tt => tt.Event)
+               .HasForeignKey(tt => tt.EventId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Metadata.FindNavigation(nameof(Event.TicketTypes))!
+               .SetPropertyAccessMode(PropertyAccessMode.Field);
 
         builder.Property<NpgsqlTsVector>("SearchVector")
-              .HasColumnName("SearchVector")
-              .HasComputedColumnSql(
-                  $"to_tsvector('{_searchOptions.TextSearchConfig}', coalesce(\"Title\", '') || ' ' || coalesce(\"Description\", ''))",
-                  stored: true)
-              .ValueGeneratedOnAddOrUpdate();
+               .HasColumnName("SearchVector")
+               .HasComputedColumnSql(
+                   $"to_tsvector('{_searchOptions.TextSearchConfig}', coalesce(\"Title\", '') || ' ' || coalesce(\"Description\", ''))",
+                   stored: true)
+               .ValueGeneratedOnAddOrUpdate();
 
         builder.HasIndex("SearchVector")
-              .HasMethod("GIN")
-              .HasDatabaseName("IX_Events_SearchVector");
+               .HasMethod("GIN")
+               .HasDatabaseName("IX_Events_SearchVector");
 
         builder.HasIndex(e => e.Location)
-              .HasMethod("gin")
-              .HasOperators("gin_trgm_ops")
-              .HasDatabaseName("IX_Events_Location_Trgm");
+               .HasMethod("gin")
+               .HasOperators("gin_trgm_ops")
+               .HasDatabaseName("IX_Events_Location_Trgm");
     }
 }

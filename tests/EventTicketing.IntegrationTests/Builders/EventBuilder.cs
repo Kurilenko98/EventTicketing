@@ -42,9 +42,8 @@ public class EventBuilder
         Event ev = new(_title, _description, _startDate, _endDate, _location, _organizerId, _createdAt);
         foreach (TicketType tt in _ticketTypes)
         {
-            ev.TicketTypes.Add(tt);
+            ev.AddTicketType(tt.Name, tt.Price, tt.Quantity);
         }
-
         return ev;
     }
 }

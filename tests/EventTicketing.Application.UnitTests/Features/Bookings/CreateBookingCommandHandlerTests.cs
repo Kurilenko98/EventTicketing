@@ -55,7 +55,6 @@ public class CreateBookingCommandHandlerTests
     {
         var eventId = Guid.NewGuid();
         var command = new CreateBookingCommand(eventId, Guid.NewGuid(), 1, Guid.NewGuid().ToString());
-        // Событие уже началось: StartDate <= текущего момента
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Past Event", "Desc", _fixedNow.AddDays(-1), _fixedNow.AddDays(2),
             "Loc", Guid.NewGuid(), _fixedNow);
@@ -73,7 +72,7 @@ public class CreateBookingCommandHandlerTests
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
             "Loc", Guid.NewGuid(), _fixedNow);
-        ev.TicketTypes.Clear();
+        // ev.TicketTypes.Clear(); // удалено – коллекция уже пуста
         _eventRepoMock.Setup(r => r.GetByIdWithTicketTypesAsync(eventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ev);
 
@@ -85,14 +84,14 @@ public class CreateBookingCommandHandlerTests
     public async Task Handle_WhenNotEnoughTickets_ThrowsBusinessRuleViolationException()
     {
         var eventId = Guid.NewGuid();
-        var ticketTypeId = Guid.NewGuid();
-        var command = new CreateBookingCommand(eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
-        var ticketType = TestEntityFactory.CreateWithId<TicketType>(ticketTypeId,
-            "VIP", 100m, 1, eventId); // всего 1 билет
+        // Создаём Event и добавляем тип билета через доменный метод
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
             "Loc", Guid.NewGuid(), _fixedNow);
-        ev.TicketTypes.Add(ticketType);
+        var ticketType = ev.AddTicketType("VIP", 100m, 1); // всего 1 билет
+        var ticketTypeId = ticketType.Id;
+
+        var command = new CreateBookingCommand(eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
         _eventRepoMock.Setup(r => r.GetByIdWithTicketTypesAsync(eventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ev);
 
@@ -106,14 +105,15 @@ public class CreateBookingCommandHandlerTests
         var userId = Guid.NewGuid();
         _currentUserServiceMock.Setup(c => c.GetRequiredUserId()).Returns(userId);
         var eventId = Guid.NewGuid();
-        var ticketTypeId = Guid.NewGuid();
-        var command = new CreateBookingCommand(eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
-        var ticketType = TestEntityFactory.CreateWithId<TicketType>(ticketTypeId,
-            "VIP", 100m, 10, eventId);
+
         var ev = TestEntityFactory.CreateWithId<Event>(eventId,
             "Test", "Desc", _fixedNow.AddDays(1), _fixedNow.AddDays(2),
             "Loc", Guid.NewGuid(), _fixedNow);
-        ev.TicketTypes.Add(ticketType);
+        var ticketType = ev.AddTicketType("VIP", 100m, 10);
+        var ticketTypeId = ticketType.Id;
+
+        var command = new CreateBookingCommand(eventId, ticketTypeId, 2, Guid.NewGuid().ToString());
+
         _eventRepoMock.Setup(r => r.GetByIdWithTicketTypesAsync(eventId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ev);
 

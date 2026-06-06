@@ -23,11 +23,10 @@ public class EventTests
     public void UpdateTicketTypes_RemovingUnbookedType_Succeeds()
     {
         var ev = CreateEvent();
-        var typeToRemove = new TicketType("Standard", 100, 10, ev.Id);
-        ev.TicketTypes.Add(typeToRemove);
+        ev.AddTicketType("Standard", 100, 10);
 
         // Пытаемся обновить список – оставляем пустой (удаляем Standard, не добавляя новых)
-        var inputs = new List<TicketTypeInfo>(); // пустой список
+        var inputs = new List<TicketTypeInfo>();
         ev.UpdateTicketTypes(inputs);
 
         Assert.Empty(ev.TicketTypes);
@@ -56,8 +55,7 @@ public class EventTests
     public void UpdateTicketTypes_UpdatingExistingType_Succeeds()
     {
         var ev = CreateEvent();
-        var existing = new TicketType("Standard", 100, 10, ev.Id);
-        ev.TicketTypes.Add(existing);
+        var existing = ev.AddTicketType("Standard", 100, 10);
 
         var inputs = new List<TicketTypeInfo>
         {
@@ -72,6 +70,7 @@ public class EventTests
         Assert.Equal(150, updated.Price);
         Assert.Equal(20, updated.Quantity);
     }
+
     [Fact]
     public void EnsureIsUpcoming_WhenEventInPast_ThrowsException()
     {
@@ -101,15 +100,13 @@ public class EventTests
     public void UpdateTicketTypes_ReturnsCorrectRemovedIds()
     {
         var ev = CreateEvent();
-        var type1 = new TicketType("Type1", 50, 10, ev.Id);
-        var type2 = new TicketType("Type2", 75, 5, ev.Id);
-        ev.TicketTypes.Add(type1);
-        ev.TicketTypes.Add(type2);
+        var type1 = ev.AddTicketType("Type1", 50, 10);
+        var type2 = ev.AddTicketType("Type2", 75, 5);
 
         var inputs = new List<TicketTypeInfo>
-    {
-        new(type1.Id, "Type1 Updated", 60, 15)
-    };
+        {
+            new(type1.Id, "Type1 Updated", 60, 15)
+        };
 
         var removedIds = ev.UpdateTicketTypes(inputs);
 
@@ -121,25 +118,23 @@ public class EventTests
     public void UpdateTicketTypes_NoRemoval_ReturnsEmptyCollection()
     {
         var ev = CreateEvent();
-        var type = new TicketType("Standard", 100, 10, ev.Id);
-        ev.TicketTypes.Add(type);
+        var type = ev.AddTicketType("Standard", 100, 10);
 
         var inputs = new List<TicketTypeInfo>
-    {
-        new(type.Id, "Standard", 100, 10)
-    };
+        {
+            new(type.Id, "Standard", 100, 10)
+        };
 
         var removedIds = ev.UpdateTicketTypes(inputs);
         removedIds.Should().BeEmpty();
     }
+
     [Fact]
     public void EnsureCanBeModifiedBy_OwnerOrAdmin_DoesNotThrow()
     {
         var ev = CreateEvent();
         var ownerId = ev.OrganizerId;
-        // Владелец
         ev.EnsureCanBeModifiedBy(ownerId, false);
-        // Админ
         ev.EnsureCanBeModifiedBy(Guid.NewGuid(), true);
     }
 
@@ -148,5 +143,37 @@ public class EventTests
     {
         var ev = CreateEvent();
         Assert.Throws<UnauthorizedDomainException>(() => ev.EnsureCanBeModifiedBy(Guid.NewGuid(), false));
+    }
+    [Fact]
+    public void UpdateTicketTypes_RemovingTypeWithActiveBookings_ThrowsBusinessRuleViolationException()
+    {
+        var ev = CreateEvent();
+        var existing = ev.AddTicketType("Standard", 100, 10);
+        existing.TryReserve(2); // Remaining становится 8 < 10
+
+        var inputs = new List<TicketTypeInfo>();
+
+        Action act = () => ev.UpdateTicketTypes(inputs);
+
+        act.Should().Throw<BusinessRuleViolationException>()
+           .WithMessage("*Cannot remove ticket type*");
+    }
+
+    [Fact]
+    public void UpdateTicketTypes_ChangingPriceWithActiveBookings_ThrowsBusinessRuleViolationException()
+    {
+        var ev = CreateEvent();
+        var existing = ev.AddTicketType("Standard", 100, 10);
+        existing.TryReserve(1);
+
+        var inputs = new List<TicketTypeInfo>
+    {
+        new(existing.Id, "Standard", 150, 10)
+    };
+
+        Action act = () => ev.UpdateTicketTypes(inputs);
+
+        act.Should().Throw<BusinessRuleViolationException>()
+           .WithMessage("*Cannot change price*");
     }
 }
