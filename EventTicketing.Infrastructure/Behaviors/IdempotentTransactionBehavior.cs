@@ -2,10 +2,10 @@
 using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Infrastructure.Configurations;
+using EventTicketing.Infrastructure.Options;
 using EventTicketing.Infrastructure.Persistence;
 using EventTicketing.Infrastructure.Persistence.Outbox;
 using MediatR;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -35,7 +35,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         AppDbContext db,
         IUnitOfWork uow,
         TimeProvider timeProvider,
-        IOptions<JsonOptions> jsonOptions,
+        InfrastructureJsonOptions jsonOptions,
         IOptions<ConcurrencyRetryOptions> retryOptions,
         ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> logger,
         IDatabaseExceptionAnalyzer dbExceptionAnalyzer)
@@ -43,8 +43,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _uow = uow ?? throw new ArgumentNullException(nameof(uow));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-        _jsonOptions = jsonOptions?.Value.JsonSerializerOptions
-                        ?? throw new ArgumentNullException(nameof(jsonOptions));
+        _jsonOptions = jsonOptions?.SerializerOptions ?? throw new ArgumentNullException(nameof(jsonOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _dbExceptionAnalyzer = dbExceptionAnalyzer ?? throw new ArgumentNullException(nameof(dbExceptionAnalyzer));
 
@@ -109,11 +108,13 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     {
         var (key, nextDelegate) = state;
         var cancellationToken = pollyCtx.CancellationToken;
-
         var strategy = _db.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async () =>
         {
+            // Очистка трекера перед каждой попыткой ExecutionStrategy для предотвращения конфликтов сущностей
+            _db.ChangeTracker.Clear();
+
             await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             try
             {
