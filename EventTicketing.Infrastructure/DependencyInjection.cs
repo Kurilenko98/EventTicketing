@@ -84,6 +84,7 @@ public static class DependencyInjection
             config.ConnectRetry = 5;
             return ConnectionMultiplexer.Connect(config);
         });
+        services.AddSingleton<KeyedLock<string>>();
 
         services.AddScoped<ICacheService, RedisCacheService>();
         services.AddSingleton<IDistributedLock, RedisLockService>();

@@ -22,7 +22,7 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
     private static readonly TimeSpan LocalLockTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LocalCacheTtl = TimeSpan.FromSeconds(15);
 
-    private static readonly SemaphoreSlim _localLock = new(1, 1);
+    private readonly KeyedLock<string> _keyedLock;
 
     public QueryCachingBehavior(
         ICacheService cacheService,
@@ -30,7 +30,8 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         IDistributedLock distributedLock,
         TimeProvider timeProvider,
         ILogger<QueryCachingBehavior<TRequest, TResponse>> logger,
-        IMemoryCache localFallbackCache)
+        IMemoryCache localFallbackCache,
+        KeyedLock<string> keyedLock) // добавлен
     {
         _cacheService = cacheService;
         _tagProvider = tagProviders.FirstOrDefault();
@@ -38,6 +39,7 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         _timeProvider = timeProvider;
         _logger = logger;
         _localFallbackCache = localFallbackCache;
+        _keyedLock = keyedLock;
     }
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
@@ -154,29 +156,32 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         if (_localFallbackCache.TryGetValue(localKey, out TResponse? localHit))
             return localHit!;
 
-        if (!await _localLock.WaitAsync(LocalLockTimeout, ct))
+        IDisposable lockToken;
+        try
         {
-            _logger.LogWarning("Local fallback lock timeout for key {CacheKey}. Rejecting request with 503.", cacheKey);
-            throw new ServiceUnavailableException("Service is temporarily overloaded due to infrastructure degradation. Please retry shortly.");
+            lockToken = await _keyedLock.AcquireAsync(cacheKey, LocalLockTimeout, ct);
+        }
+        catch (TimeoutException ex)
+        {
+            _logger.LogWarning(ex, "Local fallback lock timeout for key {CacheKey}. Shedding load.", cacheKey);
+            throw new ServiceUnavailableException("Service is temporarily overloaded. Please retry shortly.");
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation("Local fallback lock acquisition was cancelled for key {CacheKey}.", cacheKey);
+            throw;
         }
 
-        try
+        using (lockToken)
         {
             if (_localFallbackCache.TryGetValue(localKey, out localHit))
                 return localHit!;
 
             var response = await next();
-
             if (response is not null)
-            {
                 _localFallbackCache.Set(localKey, response, LocalCacheTtl);
-            }
 
             return response;
-        }
-        finally
-        {
-            _localLock.Release();
         }
     }
 
