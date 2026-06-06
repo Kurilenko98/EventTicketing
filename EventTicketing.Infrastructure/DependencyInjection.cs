@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton(new InfrastructureJsonOptions());
         services.AddMemoryCache();
+        services.AddOptions<BackgroundServicesOptions>().Bind(configuration.GetSection(BackgroundServicesOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
 
         // 2. Персистентность данных (PostgreSQL & Identity)
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
@@ -104,6 +105,7 @@ public static class DependencyInjection
         services.AddTransient<IdempotentKeyCleanupJob>();
         services.AddTransient<CleanupOldOutboxMessagesJob>();
         services.AddScoped<OutboxProcessorJob>();
+
         // В Infrastructure/DependencyInjection.cs, секция «Обработка очередей...»
         var infrastructureAssembly = Assembly.GetExecutingAssembly();
         var migratorTypes = infrastructureAssembly.GetTypes()
