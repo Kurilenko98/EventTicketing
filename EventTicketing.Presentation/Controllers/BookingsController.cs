@@ -3,7 +3,6 @@ using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Bookings.Commands;
 using EventTicketing.Application.Features.Bookings.Queries;
-using EventTicketing.Domain.Constants;
 using EventTicketing.Presentation.Models.Requests;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -102,14 +101,13 @@ public class BookingsController : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <returns>200 OK with the booking details.</returns>
     [HttpGet("{id:guid}")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(BookingDto))]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<BookingDto>> GetBookingById(Guid id, CancellationToken ct)
     {
-        var query = new GetBookingByIdQuery(
-            id,
-            _currentUserService.GetRequiredUserId(),
-            _currentUserService.IsInRole(Roles.Admin));
-
-        return Ok(await _mediator.Send(query, ct));
+        return Ok(await _mediator.Send(new GetBookingByIdQuery(id), ct));
     }
 
     /// <summary>

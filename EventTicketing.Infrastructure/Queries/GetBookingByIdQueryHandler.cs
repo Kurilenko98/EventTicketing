@@ -1,4 +1,6 @@
-﻿using EventTicketing.Application.Features.Bookings.Queries;
+﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Application.Features.Bookings.Queries;
+using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
 using EventTicketing.Domain.Exceptions;
 using EventTicketing.Infrastructure.Persistence;
@@ -10,17 +12,23 @@ namespace EventTicketing.Infrastructure.Queries;
 public sealed class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
 {
     private readonly AppDbContext _context;
+    private readonly ICurrentUserService _currentUserService;
 
-    public GetBookingByIdQueryHandler(AppDbContext context)
+    public GetBookingByIdQueryHandler(AppDbContext context, ICurrentUserService currentUserService)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken ct)
     {
+        var userId = _currentUserService.GetRequiredUserId();
+        var isAdmin = _currentUserService.IsInRole(Roles.Admin);
+
+        // Используем AsSplitQuery для предотвращения декартова произведения между Items и Tickets.
         var booking = await _context.Bookings
-            .Where(b => b.Id == request.BookingId &&
-                        (b.UserId == request.RequestingUserId || request.IsAdmin))
+            .AsSplitQuery()
+            .Where(b => b.Id == request.BookingId && (b.UserId == userId || isAdmin))
             .Select(b => new BookingDto(
                 b.Id,
                 b.Status.ToString(),

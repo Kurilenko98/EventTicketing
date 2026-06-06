@@ -2,7 +2,7 @@
 
 namespace EventTicketing.Application.Features.Bookings.Queries
 {
-    public record GetBookingByIdQuery(Guid BookingId, Guid RequestingUserId, bool IsAdmin) : IRequest<BookingDto>;
+    public record GetBookingByIdQuery(Guid BookingId) : IRequest<BookingDto>;
 
     /// <summary>
     /// Full booking details.
