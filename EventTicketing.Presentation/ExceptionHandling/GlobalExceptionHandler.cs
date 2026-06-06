@@ -107,6 +107,19 @@ public class GlobalExceptionHandler : IExceptionHandler
             case ServiceUnavailableException ex:
                 SetProblem(problemDetails, 503, "Service Unavailable", ex.Message, "15.6.4");
                 break;
+            case IdentityOperationException ex:
+                {
+                    bool isDuplicate = ex.Errors.Keys.Any(code =>
+                        code.Contains("Duplicate", StringComparison.OrdinalIgnoreCase) ||
+                        code.Contains("AlreadyInRole", StringComparison.OrdinalIgnoreCase));
+
+                    int status = isDuplicate ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+                    string title = isDuplicate ? "Conflict" : "Identity Operation Failed";
+
+                    SetProblem(problemDetails, status, title, ex.Message, "15.5.1");
+                    problemDetails.Extensions["errors"] = ex.Errors;
+                }
+                break;
 
 
             default:
