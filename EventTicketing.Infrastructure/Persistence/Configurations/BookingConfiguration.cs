@@ -31,7 +31,10 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
               .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
-        builder.HasIndex(b => b.Status).HasDatabaseName("IX_Bookings_Status");
-        builder.HasIndex(b => b.ExpiresAt).HasDatabaseName("IX_Bookings_ExpiresAt");
+
+        // Частичный индекс для BookingExpiryService: только Pending и просроченные
+        builder.HasIndex(b => b.ExpiresAt)
+               .HasDatabaseName("IX_Bookings_PendingExpiry")
+               .HasFilter("\"Status\" = 'Pending'");
     }
 }

@@ -19,8 +19,9 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
 
         builder.Property(m => m.Status).HasConversion<string>();
 
-        // Составной индекс для оптимальной выборки сообщений на обработку
-        builder.HasIndex(m => new { m.Status, m.RetryCount })
-               .HasDatabaseName("IX_OutboxMessages_Status_RetryCount");
+        // Частичный индекс для OutboxProcessorJob: только сообщения в очереди
+        builder.HasIndex(m => m.CreatedAt)
+               .HasDatabaseName("IX_OutboxMessages_PendingOrdered")
+               .HasFilter("\"Status\" = 'Pending'");
     }
 }

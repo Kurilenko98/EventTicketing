@@ -53,10 +53,8 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ExpiresAt")
-                        .HasDatabaseName("IX_Bookings_ExpiresAt");
-
-                    b.HasIndex("Status")
-                        .HasDatabaseName("IX_Bookings_Status");
+                        .HasDatabaseName("IX_Bookings_PendingExpiry")
+                        .HasFilter("\"Status\" = 'Pending'");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("IX_Bookings_UserId");
@@ -388,8 +386,9 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Status", "RetryCount")
-                        .HasDatabaseName("IX_OutboxMessages_Status_RetryCount");
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("IX_OutboxMessages_PendingOrdered")
+                        .HasFilter("\"Status\" = 'Pending'");
 
                     b.ToTable("OutboxMessages", "public");
                 });
