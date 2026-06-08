@@ -1,5 +1,4 @@
-﻿// EventTicketing.Domain/Entities/BookingItem.cs
-using EventTicketing.Domain.Common;
+﻿using EventTicketing.Domain.Common;
 
 namespace EventTicketing.Domain.Entities
 {

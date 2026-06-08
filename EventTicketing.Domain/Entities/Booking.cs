@@ -1,5 +1,4 @@
-﻿// EventTicketing.Domain/Entities/Booking.cs
-using EventTicketing.Domain.Common;
+﻿using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
@@ -20,7 +19,7 @@ namespace EventTicketing.Domain.Entities
         public IReadOnlyCollection<BookingItem> Items => _items.AsReadOnly();
         public IReadOnlyCollection<Ticket> Tickets => _tickets.AsReadOnly();
 
-        public Booking(Guid userId, DateTimeOffset createdAt, TimeSpan reservationDuration)
+public Booking(Guid userId, DateTimeOffset createdAt, TimeSpan reservationDuration)
         {
             Id = Guid.NewGuid();
             UserId = userId;

@@ -1,8 +1,6 @@
 ﻿using EventTicketing.Domain.Common;
 using EventTicketing.Domain.Events;
 using EventTicketing.Domain.Exceptions;
-using System;
-using System.Collections.Generic;
 
 namespace EventTicketing.Domain.Entities
 {

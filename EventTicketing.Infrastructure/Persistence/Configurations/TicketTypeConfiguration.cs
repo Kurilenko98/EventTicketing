@@ -14,11 +14,5 @@ public class TicketTypeConfiguration : IEntityTypeConfiguration<TicketType>
         builder.Property(tt => tt.Price).HasColumnType("decimal(18,2)");
         builder.Property(tt => tt.Quantity).IsRequired();
         builder.Property(tt => tt.Remaining).IsRequired();
-
-        builder.Property<uint>("xmin")
-              .HasColumnName("xmin")
-              .HasColumnType("xid")
-              .IsConcurrencyToken()
-              .ValueGeneratedOnAddOrUpdate();
     }
 }

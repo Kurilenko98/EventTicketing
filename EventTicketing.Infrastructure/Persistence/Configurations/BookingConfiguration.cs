@@ -14,12 +14,6 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.Property(b => b.CreatedAt).IsRequired();
         builder.Property(b => b.ExpiresAt).IsRequired();
 
-        builder.Property<uint>("xmin")
-              .HasColumnName("xmin")
-              .HasColumnType("xid")
-              .IsConcurrencyToken()
-              .ValueGeneratedOnAddOrUpdate();
-
         builder.HasMany(b => b.Items)
               .WithOne(bi => bi.Booking)
               .HasForeignKey(bi => bi.BookingId)
@@ -32,7 +26,6 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
 
         builder.HasIndex(b => b.UserId).HasDatabaseName("IX_Bookings_UserId");
 
-        // Частичный индекс для BookingExpiryService: только Pending и просроченные
         builder.HasIndex(b => b.ExpiresAt)
                .HasDatabaseName("IX_Bookings_PendingExpiry")
                .HasFilter("\"Status\" = 'Pending'");
