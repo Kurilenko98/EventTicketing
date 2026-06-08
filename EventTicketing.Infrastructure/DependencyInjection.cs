@@ -106,7 +106,6 @@ public static class DependencyInjection
         services.AddTransient<CleanupOldOutboxMessagesJob>();
         services.AddScoped<OutboxProcessorJob>();
 
-        // В Infrastructure/DependencyInjection.cs, секция «Обработка очередей...»
         var infrastructureAssembly = Assembly.GetExecutingAssembly();
         var migratorTypes = infrastructureAssembly.GetTypes()
             .Where(t => typeof(IEventMigrator).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
@@ -118,7 +117,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IEventTypeRegistry>(sp =>
         {
-            var jsonOptions = sp.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>().Value.SerializerOptions;
+            var jsonOptions = sp.GetRequiredService<InfrastructureJsonOptions>().SerializerOptions;
             var migrators = sp.GetServices<IEventMigrator>();
             return new EventTypeRegistry(jsonOptions, migrators);
         });
