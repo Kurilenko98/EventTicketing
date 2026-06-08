@@ -9,7 +9,7 @@ public class EventBuilder
     private string _description = "Test Description";
     private DateTime _startDate;
     private DateTime _endDate;
-    private readonly string _location = "Test Location";
+    private string _location = "Test Location";
     private Guid _organizerId = Guid.NewGuid();
     private DateTime _createdAt;
     private readonly FakeTimeProvider _timeProvider;
@@ -29,6 +29,7 @@ public class EventBuilder
     public EventBuilder WithDates(DateTime startDate, DateTime endDate) { _startDate = startDate; _endDate = endDate; return this; }
     public EventBuilder WithOrganizer(Guid organizerId) { _organizerId = organizerId; return this; }
     public EventBuilder WithCreatedAt(DateTime createdAt) { _createdAt = createdAt; return this; }
+    public EventBuilder WithLocation(string location) { _location = location; return this; }
     public EventBuilder WithTicketType(Action<TicketTypeBuilder> configure)
     {
         TicketTypeBuilder builder = new();

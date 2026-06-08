@@ -1,5 +1,4 @@
-﻿// EventTicketing.Infrastructure/Queries/GetEventsQueryHandler.cs
-using EventTicketing.Application.Common.Models;
+﻿using EventTicketing.Application.Common.Models;
 using EventTicketing.Application.Features.Events.Queries;
 using EventTicketing.Infrastructure.Extensions;
 using EventTicketing.Infrastructure.Options;
@@ -39,7 +38,14 @@ public sealed class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, Pagi
             query = query.Where(e => e.StartDate <= request.ToDate.Value);
 
         if (!string.IsNullOrWhiteSpace(request.Location))
-            query = query.Where(e => EF.Functions.ILike(e.Location, $"%{request.Location}%"));
+        {
+            // Безопасное экранирование wildcard-символов LIKE
+            var escaped = request.Location
+                .Replace(@"\", @"\\")
+                .Replace("%", @"\%")
+                .Replace("_", @"\_");
+            query = query.Where(e => EF.Functions.ILike(e.Location, $"%{escaped}%", @"\"));
+        }
 
         query = query.OrderBy(e => e.StartDate);
 
