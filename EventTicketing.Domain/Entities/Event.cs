@@ -87,7 +87,6 @@ public class Event : BaseEntity
             }
         }
 
-        AddDomainEvent(new EventUpdatedEvent(Id));
         return removedIds;
     }
 
