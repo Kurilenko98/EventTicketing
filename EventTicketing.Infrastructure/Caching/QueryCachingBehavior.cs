@@ -15,14 +15,13 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<QueryCachingBehavior<TRequest, TResponse>> _logger;
     private readonly IMemoryCache _localFallbackCache;
+    private readonly KeyedLock<string> _keyedLock;
 
     private static readonly TimeSpan LockTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan LockRetryDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan DbExecutionTtl = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan LocalLockTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LocalCacheTtl = TimeSpan.FromSeconds(15);
-
-    private readonly KeyedLock<string> _keyedLock;
 
     public QueryCachingBehavior(
         ICacheService cacheService,
@@ -31,15 +30,15 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         TimeProvider timeProvider,
         ILogger<QueryCachingBehavior<TRequest, TResponse>> logger,
         IMemoryCache localFallbackCache,
-        KeyedLock<string> keyedLock) // добавлен
+        KeyedLock<string> keyedLock)
     {
-        _cacheService = cacheService;
+        _cacheService = cacheService ?? throw new ArgumentNullException(nameof(cacheService));
         _tagProvider = tagProviders.FirstOrDefault();
-        _distributedLock = distributedLock;
-        _timeProvider = timeProvider;
-        _logger = logger;
-        _localFallbackCache = localFallbackCache;
-        _keyedLock = keyedLock;
+        _distributedLock = distributedLock ?? throw new ArgumentNullException(nameof(distributedLock));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _localFallbackCache = localFallbackCache ?? throw new ArgumentNullException(nameof(localFallbackCache));
+        _keyedLock = keyedLock ?? throw new ArgumentNullException(nameof(keyedLock));
     }
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
@@ -51,22 +50,20 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         string? lockKey = null;
         string? lockToken = null;
         bool isLockAcquired = false;
+        bool proceedWithLocalFallback = false;
 
         try
         {
-            // Контур 1: Разрешение версионированного ключа
             if (request is IVersionedCacheKey versioned)
             {
                 var version = await _cacheService.GetAsync<long?>(versioned.GetVersionKey(), ct) ?? 0;
                 cacheKey = $"{versioned.GetBaseCacheKey()}:v{version}";
             }
 
-            // Контур 2: Первичное чтение из распределенного кэша
             var cached = await _cacheService.GetAsync<TResponse>(cacheKey, ct);
             if (cached is not null)
                 return cached;
 
-            // Контур 3: Управление распределенной блокировкой
             lockKey = $"lock:{cacheKey}";
             var deadline = _timeProvider.GetUtcNow().Add(LockTimeout);
 
@@ -92,58 +89,61 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
                 return await next();
             }
 
-            // Double-check под распределенной блокировкой
             var cachedUnderLock = await _cacheService.GetAsync<TResponse>(cacheKey, ct);
             if (cachedUnderLock is not null)
             {
-                await ReleaseLockSafeAsync(lockKey, lockToken, ct);
+                await ReleaseLockSafeAsync(lockKey, lockToken);
                 return cachedUnderLock;
             }
 
             _logger.LogInformation("Cache miss under lock for key {CacheKey}. Fetching from database.", cacheKey);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogCritical(ex, "Distributed cache infrastructure failure for key {CacheKey}. Activating local in-memory fallback.", cacheKey);
 
             if (lockKey is not null && lockToken is not null)
-                await ReleaseLockSafeAsync(lockKey, lockToken, ct);
+                await ReleaseLockSafeAsync(lockKey, lockToken);
 
-            // Страховка на случай падения во время IVersionedCacheKey, когда cacheKey еще не сформирован
             if (string.IsNullOrEmpty(cacheKey) && request is IVersionedCacheKey v)
-            {
                 cacheKey = v.GetBaseCacheKey();
-            }
 
+            proceedWithLocalFallback = true;
+        }
+
+        if (proceedWithLocalFallback)
+        {
             return await LocalFallbackAsync(cacheKey, next, ct);
         }
 
-        // Вызов бизнес-логики (next) изолирован от catch-блока инфраструктуры кэша.
+        // Ключевой блок: выполнение бизнес-логики и последующая запись в кэш ДО снятия блокировки
         TResponse response;
         try
         {
             response = await next();
+
+            if (response is not null)
+            {
+                try
+                {
+                    // Токен ct используется здесь легитимно, так как если клиент отменил запрос, 
+                    // нам нет смысла тратить ресурсы на запись в кэш. Но лок снимется гарантированно в finally.
+                    await _cacheService.SetAsync(cacheKey, response, cachedQuery.Expiration, ct);
+                    var tag = _tagProvider?.GetTag(request);
+                    if (!string.IsNullOrEmpty(tag))
+                        await _cacheService.AddToTagSetAsync(tag, cacheKey, ct);
+                }
+                catch (Exception cacheEx) when (cacheEx is not OperationCanceledException)
+                {
+                    _logger.LogWarning(cacheEx, "Failed to write back to distributed cache for key {CacheKey}. Serving uncached.", cacheKey);
+                }
+            }
         }
         finally
         {
+            // Гарантированное освобождение ресурсов. Окно Cache Stampede полностью закрыто.
             if (isLockAcquired && lockToken is not null)
-                await ReleaseLockSafeAsync(lockKey, lockToken, ct);
-        }
-
-        // Попытка асинхронного сохранения в распределенный кэш
-        if (response is not null)
-        {
-            try
-            {
-                await _cacheService.SetAsync(cacheKey, response, cachedQuery.Expiration, ct);
-                var tag = _tagProvider?.GetTag(request);
-                if (!string.IsNullOrEmpty(tag))
-                    await _cacheService.AddToTagSetAsync(tag, cacheKey, ct);
-            }
-            catch (Exception cacheEx)
-            {
-                _logger.LogWarning(cacheEx, "Failed to write back to distributed cache for key {CacheKey}. Serving uncached.", cacheKey);
-            }
+                await ReleaseLockSafeAsync(lockKey!, lockToken);
         }
 
         return response;
@@ -156,23 +156,18 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         if (_localFallbackCache.TryGetValue(localKey, out TResponse? localHit))
             return localHit!;
 
-        IDisposable lockToken;
+        IDisposable localLockToken;
         try
         {
-            lockToken = await _keyedLock.AcquireAsync(cacheKey, LocalLockTimeout, ct);
+            localLockToken = await _keyedLock.AcquireAsync(cacheKey, LocalLockTimeout, ct);
         }
         catch (TimeoutException ex)
         {
             _logger.LogWarning(ex, "Local fallback lock timeout for key {CacheKey}. Shedding load.", cacheKey);
             throw new ServiceUnavailableException("Service is temporarily overloaded. Please retry shortly.");
         }
-        catch (OperationCanceledException)
-        {
-            _logger.LogInformation("Local fallback lock acquisition was cancelled for key {CacheKey}.", cacheKey);
-            throw;
-        }
 
-        using (lockToken)
+        using (localLockToken)
         {
             if (_localFallbackCache.TryGetValue(localKey, out localHit))
                 return localHit!;
@@ -185,15 +180,17 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         }
     }
 
-    private async Task ReleaseLockSafeAsync(string lockKey, string lockToken, CancellationToken ct)
+    private async Task ReleaseLockSafeAsync(string lockKey, string lockToken)
     {
         try
         {
-            await _distributedLock.ReleaseAsync(lockKey, lockToken, ct);
+            // Сигнализируем инфраструктуре блокировок о высвобождении. 
+            // CancellationToken.None зашит на уровне реализации RedisLockService.
+            await _distributedLock.ReleaseAsync(lockKey, lockToken);
         }
         catch (Exception ex)
         {
-            _logger.LogCritical(ex, "Failed to release distributed lock for key {LockKey}", lockKey);
+            _logger.LogCritical(ex, "Failed to release distributed lock for key {LockKey} critically.", lockKey);
         }
     }
 }

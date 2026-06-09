@@ -7,18 +7,13 @@ public interface IDistributedLock
 {
     /// <summary>
     /// Attempts to acquire a lock. Returns a token on success, null if the resource is busy.
+    /// Operation is responsive to cancellation.
     /// </summary>
-    /// <param name="key">The lock key.</param>
-    /// <param name="duration">The lock lifetime.</param>
-    /// <param name="ct">The cancellation token.</param>
-    /// <returns>The lock token, or null if acquisition failed.</returns>
     Task<string?> AcquireAsync(string key, TimeSpan duration, CancellationToken ct);
 
     /// <summary>
     /// Releases the lock using the token obtained during acquisition.
+    /// This method explicitly ignores cancellation to guarantee infrastructure cleanup.
     /// </summary>
-    /// <param name="key">Lock key.</param>
-    /// <param name="lockToken">Token obtained from <see cref="AcquireAsync"/>.</param>
-    /// <param name="ct">Cancellation token.</param>
-    Task ReleaseAsync(string key, string lockToken, CancellationToken ct);
+    Task ReleaseAsync(string key, string lockToken);
 }

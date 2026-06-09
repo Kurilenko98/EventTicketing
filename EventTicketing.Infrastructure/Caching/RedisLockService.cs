@@ -16,21 +16,27 @@ public class RedisLockService : IDistributedLock
 
     public RedisLockService(IConnectionMultiplexer connection)
     {
+        ArgumentNullException.ThrowIfNull(connection);
         _database = connection.GetDatabase();
     }
 
     public async Task<string?> AcquireAsync(string key, TimeSpan duration, CancellationToken ct)
     {
         var token = Guid.NewGuid().ToString();
-        bool acquired = await _database.StringSetAsync(key, token, duration, When.NotExists);
+
+        // Обеспечиваем честную реакцию на CancellationToken на уровне приложения,
+        // даже если внутренний конвейер StackExchange.Redis не использует его напрямую.
+        bool acquired = await _database.StringSetAsync(key, token, duration, When.NotExists).WaitAsync(ct);
+
         return acquired ? token : null;
     }
 
-    public async Task ReleaseAsync(string key, string lockToken, CancellationToken ct)
+    public async Task ReleaseAsync(string key, string lockToken)
     {
+        // Вызов выполняется без передачи токенов отмены, гарантируя атомарное выполнение скрипта очистки
         await _database.ScriptEvaluateAsync(
             ReleaseLockScript,
-            new RedisKey[] { new RedisKey(key) },
-            new RedisValue[] { new RedisValue(lockToken) });
+            [new RedisKey(key)],
+            [new RedisValue(lockToken)]);
     }
 }
