@@ -101,7 +101,7 @@ public static class DependencyInjection
         services.AddDomainServices();
 
         // 8. Обработка очередей сообщений и фоновые задачи (Outbox / Inbox)
-        services.AddScoped<IBookingExpiryService, BookingExpiryService>();
+        services.AddSingleton<IBookingExpiryService, BookingExpiryService>();
         services.AddTransient<IdempotentKeyCleanupJob>();
         services.AddTransient<CleanupOldOutboxMessagesJob>();
         services.AddScoped<OutboxProcessorJob>();

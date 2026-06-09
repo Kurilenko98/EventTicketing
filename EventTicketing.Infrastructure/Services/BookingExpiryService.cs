@@ -1,4 +1,5 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
+using EventTicketing.Domain.Enums;
 using EventTicketing.Domain.Services;
 using EventTicketing.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -12,8 +13,6 @@ namespace EventTicketing.Infrastructure.Services;
 public class BookingExpiryService : IBookingExpiryService
 {
     private const int MicroBatchSize = 10;
-    private const int MaxRetries = 3;
-    private const int RetryDelayMs = 100;
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
@@ -29,32 +28,39 @@ public class BookingExpiryService : IBookingExpiryService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    // File: \EventTicketing.Infrastructure\Services\BookingExpiryService.cs
+
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct)
     {
         int totalProcessed = 0;
         bool hasMore = true;
 
+        // ОПТИМИЗАЦИЯ HIGH-LOAD: Выносим Scope и DbContext за пределы цикла.
+        // Исключаем connection churning (постоянный запрос/возврат соединений в пул) и лишние аллокации.
+        using var scope = _scopeFactory.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cancellationService = scope.ServiceProvider.GetRequiredService<IBookingCancellationService>();
+
         while (hasMore && !ct.IsCancellationRequested)
         {
-            using var scope = _scopeFactory.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var cancellationService = scope.ServiceProvider.GetRequiredService<IBookingCancellationService>();
-
             var now = _timeProvider.GetUtcNow();
 
             await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             try
             {
+                // Строгое приведение статуса к строке (или числу, в зависимости от конфигурации маппинга в EF)
+                string statusParam = BookingStatus.Pending.ToString();
+
+                // Безопасный Raw SQL через инструмент .NET 9 (.SqlQuery<T>).
+                // Переменные {statusParam} и {now} автоматически преобразуются движком EF Core в параметры СУБД ($1, $2).
                 var expiredBookingIds = await context.Database
-                    .SqlQueryRaw<Guid>(
-                        $@"
-                        SELECT b.""Id""
-                        FROM public.""Bookings"" b
-                        WHERE b.""Status"" = 'Pending' AND b.""ExpiresAt"" < @now
-                        ORDER BY b.""ExpiresAt""
-                        LIMIT {MicroBatchSize}
-                        FOR UPDATE SKIP LOCKED",
-                        new NpgsqlParameter("now", now))
+                    .SqlQuery<Guid>($@"
+                    SELECT ""Id""
+                    FROM ""Bookings""
+                    WHERE ""Status"" = {statusParam} AND ""ExpiresAt"" < {now}
+                    ORDER BY ""ExpiresAt""
+                    LIMIT {MicroBatchSize}
+                    FOR UPDATE SKIP LOCKED")
                     .ToListAsync(ct);
 
                 if (expiredBookingIds.Count == 0)
@@ -66,6 +72,7 @@ public class BookingExpiryService : IBookingExpiryService
 
                 hasMore = expiredBookingIds.Count == MicroBatchSize;
 
+                // Загружаем сущности по полученным ID в рамках этой же транзакции
                 var bookings = await context.Bookings
                     .Where(b => expiredBookingIds.Contains(b.Id))
                     .Include(b => b.Items)
@@ -85,15 +92,14 @@ public class BookingExpiryService : IBookingExpiryService
             {
                 await tx.RollbackAsync(ct);
                 _logger.LogWarning(ex,
-                    "PostgreSQL lock conflict ({SqlState}) during micro-batch. Retrying next cycle.",
+                    "PostgreSQL lock conflict ({SqlState}) during micro-batch. Aborting current execution chain.",
                     sqlState);
-                await Task.Delay(RetryDelayMs, ct);
                 break;
             }
             catch (DbUpdateConcurrencyException ex)
             {
                 await tx.RollbackAsync(ct);
-                _logger.LogWarning(ex, "Concurrency conflict during micro-batch save. Retrying next cycle.");
+                _logger.LogWarning(ex, "Concurrency conflict during micro-batch save. Aborting current execution chain.");
                 break;
             }
             catch (Exception ex)
@@ -101,6 +107,12 @@ public class BookingExpiryService : IBookingExpiryService
                 await tx.RollbackAsync(ct);
                 _logger.LogError(ex, "Critical error while processing expired bookings.");
                 throw;
+            }
+            finally
+            {
+                // КРИТИЧЕСКИ ВАЖНО: Очищаем ChangeTracker после каждого батча.
+                // Предотвращает раздувание кучи (памяти) отслеживаемыми сущностями в долгоживущем DbContext.
+                context.ChangeTracker.Clear();
             }
         }
 
