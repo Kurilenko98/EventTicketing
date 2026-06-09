@@ -29,6 +29,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> _logger;
     private readonly IDatabaseExceptionAnalyzer _dbExceptionAnalyzer;
+    private readonly ICurrentUserService _currentUserService; // new
     private readonly ResiliencePipeline<TResponse> _retryPipeline;
 
     public IdempotentTransactionBehavior(
@@ -38,7 +39,8 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         InfrastructureJsonOptions jsonOptions,
         IOptions<ConcurrencyRetryOptions> retryOptions,
         ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> logger,
-        IDatabaseExceptionAnalyzer dbExceptionAnalyzer)
+        IDatabaseExceptionAnalyzer dbExceptionAnalyzer,
+        ICurrentUserService currentUserService) // added
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -46,6 +48,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         _jsonOptions = jsonOptions?.SerializerOptions ?? throw new ArgumentNullException(nameof(jsonOptions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _dbExceptionAnalyzer = dbExceptionAnalyzer ?? throw new ArgumentNullException(nameof(dbExceptionAnalyzer));
+        _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
 
         var opts = retryOptions.Value;
         _retryPipeline = new ResiliencePipelineBuilder<TResponse>()
@@ -71,30 +74,36 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         RequestHandlerDelegate<TResponse> next,
         CancellationToken ct)
     {
-        var key = request.IdempotencyKey;
+        var userId = _currentUserService.GetRequiredUserId();
+        var idempotencyKey = request.IdempotencyKey;
+        var dbKey = $"{userId}:{idempotencyKey}";
 
+        // Fast-path: read-only snapshot outside transaction
         var snapshot = await _db.Set<IdempotentRequest>()
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Key == key, ct);
+            .FirstOrDefaultAsync(r => r.Key == dbKey, ct);
 
         if (snapshot is { Status: IdempotentRequestStatus.Completed })
         {
-            _logger.LogInformation("Idempotency cache hit (fast-path) for key {Key}.", key);
+            _logger.LogInformation("Idempotency cache hit (fast-path) for key {Key}.", dbKey);
             return JsonSerializer.Deserialize<TResponse>(snapshot.ResponseJson, _jsonOptions)!;
         }
 
         if (snapshot is not null && !snapshot.CanBeRetried(_timeProvider.GetUtcNow()))
         {
-            throw new IdempotencyConflictException(key);
+            throw new IdempotencyConflictException(dbKey);
         }
 
         var pollyCtx = ResilienceContextPool.Shared.Get(ct);
         try
         {
             return await _retryPipeline.ExecuteAsync(
-                callback: ExecuteAttemptAsync,
-                context: pollyCtx,
-                state: (Key: key, Next: next));
+                callback: async ctx =>
+                {
+                    // Pass dbKey and next delegate via closure
+                    return await ExecuteAttemptAsync(dbKey, next, ctx.CancellationToken);
+                },
+                context: pollyCtx);
         }
         finally
         {
@@ -103,23 +112,21 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     }
 
     private async ValueTask<TResponse> ExecuteAttemptAsync(
-        ResilienceContext pollyCtx,
-        (string Key, RequestHandlerDelegate<TResponse> Next) state)
+        string dbKey,
+        RequestHandlerDelegate<TResponse> nextDelegate,
+        CancellationToken cancellationToken)
     {
-        var (key, nextDelegate) = state;
-        var cancellationToken = pollyCtx.CancellationToken;
         var strategy = _db.Database.CreateExecutionStrategy();
 
         return await strategy.ExecuteAsync(async () =>
         {
-            // Очистка трекера перед каждой попыткой ExecutionStrategy для предотвращения конфликтов сущностей
             _db.ChangeTracker.Clear();
 
             await using var tx = await _uow.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
             try
             {
                 var entry = await _db.Set<IdempotentRequest>()
-                    .FirstOrDefaultAsync(r => r.Key == key, cancellationToken);
+                    .FirstOrDefaultAsync(r => r.Key == dbKey, cancellationToken);
 
                 var now = _timeProvider.GetUtcNow();
 
@@ -132,13 +139,13 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
                     }
 
                     if (!entry.CanBeRetried(now))
-                        throw new IdempotencyConflictException(key);
+                        throw new IdempotencyConflictException(dbKey);
 
                     entry.ResetLock(now, LockTimeout);
                 }
                 else
                 {
-                    entry = new IdempotentRequest(key, now, LockTimeout);
+                    entry = new IdempotentRequest(dbKey, now, LockTimeout);
                     _db.Set<IdempotentRequest>().Add(entry);
                 }
 
@@ -161,23 +168,23 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
                 }
                 catch (Exception rollbackEx)
                 {
-                    _logger.LogError(rollbackEx, "Failed to rollback transaction for key {Key}.", key);
+                    _logger.LogError(rollbackEx, "Failed to rollback transaction for key {Key}.", dbKey);
                 }
 
                 _db.ChangeTracker.Clear();
 
                 if (_dbExceptionAnalyzer.IsUniqueConstraintViolation(ex, IdempotencyDbConstraintName))
                 {
-                    _logger.LogWarning("Idempotency unique violation hit for key {Key}. Resolving winner...", key);
+                    _logger.LogWarning("Idempotency unique violation hit for key {Key}. Resolving winner...", dbKey);
 
                     var winner = await _db.Set<IdempotentRequest>()
                         .AsNoTracking()
-                        .FirstOrDefaultAsync(r => r.Key == key, cancellationToken);
+                        .FirstOrDefaultAsync(r => r.Key == dbKey, cancellationToken);
 
                     if (winner is { Status: IdempotentRequestStatus.Completed })
                         return JsonSerializer.Deserialize<TResponse>(winner.ResponseJson, _jsonOptions)!;
 
-                    throw new IdempotencyConflictException(key);
+                    throw new IdempotencyConflictException(dbKey);
                 }
 
                 throw;
