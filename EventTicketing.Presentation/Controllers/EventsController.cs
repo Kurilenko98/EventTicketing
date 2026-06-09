@@ -73,6 +73,7 @@ public class EventsController : ControllerBase
     /// Creates a new event. Organizer/Admin only.
     /// </summary>
     /// <param name="request">The event details.</param>
+    /// <param name="idempotencyKey">The idempotency key header (required).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>201 Created with the new event ID.</returns>
     [HttpPost]
