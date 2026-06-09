@@ -1,6 +1,7 @@
-﻿using EventTicketing.Application.Features.Events.Commands;
+﻿// File: \tests\EventTicketing.Application.UnitTests\Validators\CreateEventCommandValidatorTests.cs
+using EventTicketing.Application.Features.Events.Commands;
+using EventTicketing.Application.Features.Events.Validation;
 using FluentAssertions;
-using Xunit;
 
 namespace EventTicketing.Application.UnitTests.Validators;
 
@@ -15,13 +16,35 @@ public class CreateEventCommandValidatorTests
             Guid.NewGuid(),
             "Valid Title",
             "Description",
-            DateTime.UtcNow.AddDays(1),
-            DateTime.UtcNow.AddDays(2),
+            DateTimeOffset.UtcNow.AddDays(1),
+            DateTimeOffset.UtcNow.AddDays(2),
             "Location",
-            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) },
+            Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void Should_HaveError_WhenIdempotencyKeyIsInvalid(string? invalidKey)
+    {
+        var command = new CreateEventCommand(
+            Guid.NewGuid(),
+            "Valid Title",
+            "Description",
+            DateTimeOffset.UtcNow.AddDays(1),
+            DateTimeOffset.UtcNow.AddDays(2),
+            "Location",
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) },
+            invalidKey!);
+
+        var result = _validator.Validate(command);
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(e => e.PropertyName == "IdempotencyKey");
     }
 
     [Theory]
@@ -32,10 +55,11 @@ public class CreateEventCommandValidatorTests
             Guid.NewGuid(),
             title,
             "Desc",
-            DateTime.UtcNow.AddDays(1),
-            DateTime.UtcNow.AddDays(2),
+            DateTimeOffset.UtcNow.AddDays(1),
+            DateTimeOffset.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) },
+            Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeFalse();
@@ -45,38 +69,34 @@ public class CreateEventCommandValidatorTests
     [Fact]
     public void Should_HaveError_WhenEndDateNotGreaterThanStartDate()
     {
-        // Arrange
-        var now = DateTime.UtcNow;
+        var now = DateTimeOffset.UtcNow;
         var command = new CreateEventCommand(
             Guid.NewGuid(),
             "Title",
             "Desc",
-            now.AddDays(2),           // Start через 2 дня
-            now.AddDays(1),           // End раньше Start — нарушение
+            now.AddDays(2),
+            now.AddDays(1),
             "Loc",
-            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) },
+            Guid.NewGuid().ToString());
 
-        // Act
         var result = _validator.Validate(command);
-
-        // Assert
         result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "EndDate",
-            because: "EndDate must be greater than StartDate");
+        result.Errors.Should().Contain(e => e.PropertyName == "EndDate");
     }
 
     [Fact]
     public void Should_BeValid_WhenStartDateInPast()
     {
-        // Проверяем, что валидатор не ругается на прошедшую дату начала
         var command = new CreateEventCommand(
             Guid.NewGuid(),
             "Title",
             "Desc",
-            DateTime.UtcNow.AddDays(-5),
-            DateTime.UtcNow.AddDays(2),
+            DateTimeOffset.UtcNow.AddDays(-5),
+            DateTimeOffset.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) });
+            new List<TicketTypeInput> { new TicketTypeInput("Type", 100, 10) },
+            Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeTrue();
@@ -89,10 +109,11 @@ public class CreateEventCommandValidatorTests
             Guid.NewGuid(),
             "Title",
             "Desc",
-            DateTime.UtcNow.AddDays(1),
-            DateTime.UtcNow.AddDays(2),
+            DateTimeOffset.UtcNow.AddDays(1),
+            DateTimeOffset.UtcNow.AddDays(2),
             "Loc",
-            new List<TicketTypeInput>());
+            new List<TicketTypeInput>(),
+            Guid.NewGuid().ToString());
 
         var result = _validator.Validate(command);
         result.IsValid.Should().BeFalse();

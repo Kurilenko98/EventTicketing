@@ -1,16 +1,14 @@
-﻿using EventTicketing.Application.Features.Events.Validation;
+﻿using EventTicketing.Application.Common.Validation;
+using EventTicketing.Application.Features.Events.Commands;
 using FluentValidation;
 
-namespace EventTicketing.Application.Features.Events.Commands;
+namespace EventTicketing.Application.Features.Events.Validation;
 
 public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventCommand>
 {
     public CreateEventCommandValidator()
     {
-        RuleFor(x => x.OrganizerId)
-            .NotEmpty()
-            .WithMessage("OrganizerId is required.");
-
+        RuleFor(x => x.OrganizerId).NotEmpty().WithMessage("OrganizerId is required.");
         RuleFor(x => x.Title).ValidTitle();
         RuleFor(x => x.Description).ValidDescription();
         RuleFor(x => x.Location).ValidLocation();
@@ -25,5 +23,8 @@ public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventC
 
         RuleForEach(x => x.TicketTypes)
             .SetValidator(new TicketTypeInputValidator());
+
+        RuleFor(x => x.IdempotencyKey)
+            .MustBeValidIdempotencyKey();
     }
 }

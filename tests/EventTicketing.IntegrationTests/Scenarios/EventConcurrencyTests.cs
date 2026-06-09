@@ -40,6 +40,7 @@ public class EventConcurrencyTests : IntegrationTestBase
         };
         createMessage.Headers.Add("X-User-Id", adminId.ToString());
         createMessage.Headers.Add("X-Roles", Roles.Admin);
+        createMessage.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString()); // добавлено
 
         var createResponse = await Client.SendAsync(createMessage);
         createResponse.EnsureSuccessStatusCode();
@@ -61,7 +62,7 @@ public class EventConcurrencyTests : IntegrationTestBase
             eventDetail.Location,
             new List<TicketTypeRequestInput>
             {
-                new(existingTicketType.Id, existingTicketType.Name, existingTicketType.Price, 40)
+            new(existingTicketType.Id, existingTicketType.Name, existingTicketType.Price, 40)
             });
 
         var updateRequestB = new UpdateEventRequest(
@@ -72,7 +73,7 @@ public class EventConcurrencyTests : IntegrationTestBase
             eventDetail.Location,
             new List<TicketTypeRequestInput>
             {
-                new(existingTicketType.Id, existingTicketType.Name, existingTicketType.Price, 30)
+            new(existingTicketType.Id, existingTicketType.Name, existingTicketType.Price, 30)
             });
 
         var messageA = new HttpRequestMessage(HttpMethod.Put, $"/api/Events/{eventId}")

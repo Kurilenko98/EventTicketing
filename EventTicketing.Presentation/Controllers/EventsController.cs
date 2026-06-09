@@ -77,9 +77,18 @@ public class EventsController : ControllerBase
     /// <returns>201 Created with the new event ID.</returns>
     [HttpPost]
     [Authorize(Roles = $"{Roles.Admin},{Roles.Organizer}")]
-    public async Task<ActionResult<Guid>> CreateEvent([FromBody] CreateEventRequest request, CancellationToken ct)
+    public async Task<ActionResult<Guid>> CreateEvent(
+        [FromBody] CreateEventRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BadRequest(new { error = "The 'Idempotency-Key' header is required for this operation." });
+        }
+
         var userId = _currentUserService.GetRequiredUserId();
+
         var command = new CreateEventCommand(
             userId,
             request.Title,
@@ -87,7 +96,8 @@ public class EventsController : ControllerBase
             request.StartDate,
             request.EndDate,
             request.Location,
-            request.TicketTypes);
+            request.TicketTypes.Select(t => new TicketTypeInput(t.Name, t.Price, t.Quantity)).ToList(),
+            idempotencyKey);
 
         var id = await _mediator.Send(command, ct);
         return CreatedAtAction(nameof(GetEvent), new { id }, id);

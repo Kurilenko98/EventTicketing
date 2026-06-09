@@ -1,4 +1,4 @@
-﻿using EventTicketing.Domain.Common;
+﻿using EventTicketing.Application.Common.Behaviors;
 using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
@@ -10,7 +10,8 @@ public record CreateEventCommand(
     DateTimeOffset StartDate,
     DateTimeOffset EndDate,
     string Location,
-    List<TicketTypeInput> TicketTypes) : IRequest<Guid>;
+    List<TicketTypeInput> TicketTypes,
+    string IdempotencyKey
+) : IRequest<Guid>, IIdempotentCommand<Guid>;
 
-// Application/Features/Events/Commands/CreateEventCommand.cs
 public record TicketTypeInput(string Name, decimal Price, int Quantity);
