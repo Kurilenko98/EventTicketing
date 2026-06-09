@@ -1,6 +1,4 @@
-﻿// File: \EventTicketing.Presentation\ExceptionHandling\GlobalExceptionHandler.cs
-
-using EventTicketing.Application.Common.Exceptions;
+﻿using EventTicketing.Application.Common.Exceptions;
 using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Domain.Exceptions;
 using FluentValidation;

@@ -98,12 +98,13 @@ public sealed class RedisCacheService : ICacheService
     public async Task InvalidateTagAsync(string tag, CancellationToken ct = default)
     {
         string fullTag = Prefixed(tag);
+        // TODO for high-load: Replace SMEMBERS with SSCAN cursor-based iteration to prevent Redis thread blocking.
         const string luaScript = @"
-            local keys = redis.call('smembers', KEYS[1])
-            for i = 1, #keys do
-                redis.call('unlink', keys[i])
-            end
-            return redis.call('del', KEYS[1])";
+        local keys = redis.call('smembers', KEYS[1])
+        for i = 1, #keys do
+            redis.call('unlink', keys[i])
+        end
+        return redis.call('del', KEYS[1])";
 
         try
         {
