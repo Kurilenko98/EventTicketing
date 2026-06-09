@@ -59,7 +59,10 @@ namespace EventTicketing.Infrastructure.Migrations
                     b.HasIndex("UserId")
                         .HasDatabaseName("IX_Bookings_UserId");
 
-                    b.ToTable("Bookings", "public");
+                    b.ToTable("Bookings", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_Booking_Status", "\"Status\" IN ('Pending', 'Confirmed', 'Cancelled', 'Expired')");
+                        });
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.BookingItem", b =>
@@ -203,7 +206,10 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.HasIndex("TicketTypeId");
 
-                    b.ToTable("Tickets", "public");
+                    b.ToTable("Tickets", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_Ticket_Status", "\"Status\" IN ('Active', 'Used', 'Refunded')");
+                        });
                 });
 
             modelBuilder.Entity("EventTicketing.Domain.Entities.TicketType", b =>
