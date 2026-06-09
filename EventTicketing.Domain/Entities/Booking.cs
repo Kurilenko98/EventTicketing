@@ -86,19 +86,33 @@ public Booking(Guid userId, DateTimeOffset createdAt, TimeSpan reservationDurati
 
         public void Confirm(DateTimeOffset confirmedAt, IReadOnlyList<string> ticketNumbers)
         {
+            ArgumentNullException.ThrowIfNull(ticketNumbers);
+
             if (Status != BookingStatus.Pending)
-                throw new InvalidOperationException($"Cannot confirm booking with status {Status}.");
+            {
+                throw new BusinessRuleViolationException("Only pending bookings can be confirmed.");
+            }
+
             if (confirmedAt > ExpiresAt)
-                throw new InvalidOperationException("Booking has expired.");
+            {
+                throw new BusinessRuleViolationException("The booking has expired and cannot be confirmed.");
+            }
 
             int expectedCount = _items.Sum(i => i.Quantity);
             if (ticketNumbers.Count != expectedCount)
-                throw new ArgumentException(
-                    $"Expected {expectedCount} ticket numbers but received {ticketNumbers.Count}.");
+            {
+                // Переведено на BusinessRuleViolationException, чтобы возвращать 400 BadRequest, а не ложный 500 Internal Server Error
+                throw new BusinessRuleViolationException(
+                    $"Ticket numbers count mismatch. Expected {expectedCount} ticket numbers but received {ticketNumbers.Count}.");
+            }
 
             Status = BookingStatus.Confirmed;
             GenerateTickets(ticketNumbers);
-            AddDomainEvent(new BookingConfirmedEvent(Id, UserId, _tickets.Select(t => t.Id).ToList().AsReadOnly()));
+
+            AddDomainEvent(new BookingConfirmedEvent(
+                Id,
+                UserId,
+                _tickets.Select(t => t.Id).ToList().AsReadOnly()));
         }
 
         private void GenerateTickets(IReadOnlyList<string> ticketNumbers)

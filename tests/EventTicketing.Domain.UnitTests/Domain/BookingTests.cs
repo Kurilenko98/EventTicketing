@@ -45,36 +45,6 @@ public class BookingTests
     }
 
     [Fact]
-    public void Confirm_WhenExpired_ThrowsInvalidOperationException()
-    {
-        // Arrange
-        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = CreateTestBooking();
-        booking.AddItem(ticketType, 1);
-
-        _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(15));
-
-        // Act & Assert
-        var numbers = new List<string> { TestTicketNumber() };
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow().AddMinutes(15), numbers));
-
-    }
-
-    [Fact]
-    public void Confirm_WhenAlreadyConfirmed_ThrowsInvalidOperationException()
-    {
-        // Arrange
-        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
-        var booking = CreateTestBooking();
-        booking.AddItem(ticketType, 1);
-        var numbers = Enumerable.Range(0, 1).Select(_ => TestTicketNumber()).ToList();
-        booking.Confirm(_timeProvider.GetUtcNow(), numbers);
-
-        // Act & Assert
-        Assert.Throws<InvalidOperationException>(() => booking.Confirm(_timeProvider.GetUtcNow(), numbers));
-    }
-
-    [Fact]
     public void Cancel_WhenPending_GeneratesCancelledEventAndChangesStatus()
     {
         // Arrange
@@ -162,6 +132,54 @@ public class BookingTests
     {
         var booking = CreateTestBooking();
         Assert.Throws<UnauthorizedDomainException>(() => booking.EnsureCanBeManagedBy(Guid.NewGuid(), false));
+    }
+    [Fact]
+    public void Confirm_WhenExpired_ThrowsBusinessRuleViolationException()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var booking = CreateTestBooking(); // ExpiresAt = CreatedAt + 10 минут
+        booking.AddItem(ticketType, 1);
+
+        // Сдвигаем время гарантированно за границу истечения
+        _timeProvider.SetUtcNow(_timeProvider.GetUtcNow().AddMinutes(16));
+        var currentUtcTime = _timeProvider.GetUtcNow();
+        var numbers = new List<string> { TestTicketNumber() };
+
+        // Act & Assert
+        Assert.Throws<BusinessRuleViolationException>(() =>
+            booking.Confirm(currentUtcTime, numbers));
+    }
+
+    [Fact]
+    public void Confirm_WhenAlreadyConfirmed_ThrowsBusinessRuleViolationException()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var booking = CreateTestBooking();
+        booking.AddItem(ticketType, 1);
+        var numbers = Enumerable.Range(0, 1).Select(_ => TestTicketNumber()).ToList();
+
+        // Первая успешная конфирмация
+        booking.Confirm(_timeProvider.GetUtcNow(), numbers);
+
+        // Act & Assert
+        Assert.Throws<BusinessRuleViolationException>(() =>
+            booking.Confirm(_timeProvider.GetUtcNow(), numbers));
+    }
+
+    [Fact]
+    public void Confirm_WhenTicketCountMismatch_ThrowsBusinessRuleViolationException()
+    {
+        // Arrange
+        var ticketType = new TicketType("Standard", 100, 10, Guid.NewGuid());
+        var booking = CreateTestBooking();
+        booking.AddItem(ticketType, 2); // Ожидаем 2 билета
+        var invalidNumbers = new List<string> { TestTicketNumber() }; // Передаем только 1
+
+        // Act & Assert
+        Assert.Throws<BusinessRuleViolationException>(() =>
+            booking.Confirm(_timeProvider.GetUtcNow(), invalidNumbers));
     }
 
 }
