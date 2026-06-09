@@ -1,4 +1,6 @@
-﻿using EventTicketing.Application.Common.Exceptions;
+﻿// File: \EventTicketing.Presentation\ExceptionHandling\GlobalExceptionHandler.cs
+
+using EventTicketing.Application.Common.Exceptions;
 using EventTicketing.Application.Common.Idempotency;
 using EventTicketing.Domain.Exceptions;
 using FluentValidation;
@@ -17,9 +19,14 @@ public class GlobalExceptionHandler : IExceptionHandler
     private readonly ILogger<GlobalExceptionHandler> _logger;
     private readonly IProblemDetailsService _problemDetailsService;
 
-    // Константа для нестандартного, но общепринятого статус-кода обрыва соединения клиентом (Nginx-style)
     private const int Status499ClientClosedRequest = 499;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GlobalExceptionHandler"/> class.
+    /// </summary>
+    /// <param name="env">The web host environment.</param>
+    /// <param name="logger">The logger instance.</param>
+    /// <param name="problemDetailsService">The service for writing problem details.</param>
     public GlobalExceptionHandler(
         IWebHostEnvironment env,
         ILogger<GlobalExceptionHandler> logger,
@@ -30,12 +37,19 @@ public class GlobalExceptionHandler : IExceptionHandler
         _problemDetailsService = problemDetailsService ?? throw new ArgumentNullException(nameof(problemDetailsService));
     }
 
+    /// <summary>
+    /// Handles the exception by logging, applying response modifiers, and writing a problem details response.
+    /// </summary>
+    /// <param name="httpContext">The current HTTP context.</param>
+    /// <param name="exception">The exception to handle.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>True if the exception was handled successfully, otherwise false.</returns>
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
         CancellationToken cancellationToken)
     {
-        // 1. Изолируем логирование отмены запроса, чтобы не загрязнять продакшн-логи ложными Error-стектрейсами
+        // 1. Log appropriately based on exception type
         if (exception is OperationCanceledException or TaskCanceledException)
         {
             _logger.LogInformation("HTTP request was cancelled by the client or upstream timeout. Path: {Path}", httpContext.Request.Path);
@@ -45,14 +59,14 @@ public class GlobalExceptionHandler : IExceptionHandler
             _logger.LogError(exception, "An unhandled exception occurred while processing the request. Path: {Path}", httpContext.Request.Path);
         }
 
-        // 2. Извлекаем заголовки до генерации ProblemDetails (Чистота архитектуры)
+        // 2. Apply any response modifiers (e.g. headers) before generating ProblemDetails
         ApplyResponseModifiers(httpContext, exception);
 
-        // 3. Формируем ProblemDetails
+        // 3. Build ProblemDetails
         var problemDetails = CreateProblemDetails(httpContext, exception);
         httpContext.Response.StatusCode = problemDetails.Status ?? StatusCodes.Status500InternalServerError;
 
-        // 4. Записываем RFC-ответ в поток
+        // 4. Write the RFC 7807 response
         return await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
@@ -69,12 +83,11 @@ public class GlobalExceptionHandler : IExceptionHandler
             Extensions = { ["traceId"] = context.TraceIdentifier }
         };
 
-        // Задаем дефолтные значения для непредсказуемых системных сбоев
+        // Set defaults for unexpected system failures
         SetProblemDefaults(problemDetails, StatusCodes.Status500InternalServerError, "Internal Server Error", "15.6.1");
 
         switch (exception)
         {
-            // Избавление от дублирования через C# OR-pattern matching
             case EntityNotFoundException or ResourceNotFoundException:
                 SetProblem(problemDetails, StatusCodes.Status404NotFound, "Resource not found", exception.Message, "15.5.5");
                 break;
@@ -129,7 +142,7 @@ public class GlobalExceptionHandler : IExceptionHandler
                 break;
 
             default:
-                // Системные ошибки скрывают детали на проде. На деве выводим текст сообщения (без стектрейса ради безопасности логов).
+                // Hide internal details on production; on development provide the message but not the stack trace.
                 problemDetails.Detail = _env.IsDevelopment() ? exception.Message : "An unexpected error occurred.";
                 break;
         }
@@ -138,7 +151,7 @@ public class GlobalExceptionHandler : IExceptionHandler
     }
 
     /// <summary>
-    /// HTTP response mutator. Called strictly within the context of the response processing lifecycle, isolating the SRP.
+    /// Applies necessary HTTP response modifications based on the exception type.
     /// </summary>
     private static void ApplyResponseModifiers(HttpContext context, Exception exception)
     {
