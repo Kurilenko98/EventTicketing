@@ -6,13 +6,16 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using System.Security.Cryptography;
-using System.Text;
+using System.Data;
 
 namespace EventTicketing.Infrastructure.Persistence;
 
 public class DbInitializerService : IDbInitializer
 {
+    // Уникальный фиксированный ID блокировки миграций для данного приложения.
+    // Больше не зависит от строк подключения и гарантирует консистентность распределенного лока.
+    private const int MigrationAdvisoryLockId = 19840609;
+
     private readonly AppDbContext _dbContext;
     private readonly RoleManager<IdentityRole<Guid>> _roleManager;
     private readonly UserManager<ApplicationUser> _userManager;
@@ -28,40 +31,37 @@ public class DbInitializerService : IDbInitializer
         ILogger<DbInitializerService> logger,
         IConfiguration configuration)
     {
-        _dbContext = dbContext;
-        _roleManager = roleManager;
-        _userManager = userManager;
-        _timeProvider = timeProvider;
-        _logger = logger;
-        _configuration = configuration;
+        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _roleManager = roleManager ?? throw new ArgumentNullException(nameof(roleManager));
+        _userManager = userManager ?? throw new ArgumentNullException(nameof(userManager));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
-
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         _ = await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
 
-        NpgsqlConnection connection = (NpgsqlConnection)_dbContext.Database.GetDbConnection();
-        if (connection.State != System.Data.ConnectionState.Open)
+        var connection = (NpgsqlConnection)_dbContext.Database.GetDbConnection();
+        if (connection.State != ConnectionState.Open)
         {
             await connection.OpenAsync(cancellationToken);
         }
 
-        int lockId = GetDeterministicLockId(_dbContext.Database.GetConnectionString()!);
-
-        await using NpgsqlCommand lockCmd = new($"SELECT pg_try_advisory_lock({lockId})", connection);
-        bool isLocked = (bool?)await lockCmd.ExecuteScalarAsync(cancellationToken) ?? false;
-
-        if (!isLocked)
+        // Блокирующий вызов. Поток засыпает на уровне БД, если другой под уже выполняет миграцию.
+        await using (var lockCmd = new NpgsqlCommand($"SELECT pg_advisory_lock({MigrationAdvisoryLockId})", connection))
         {
-            _logger.LogWarning("Database migration lock held by another process. Skipping initialization.");
-            return;
+            _logger.LogInformation("Acquiring database migration advisory lock ({LockId})...", MigrationAdvisoryLockId);
+            await lockCmd.ExecuteScalarAsync(cancellationToken);
+            _logger.LogInformation("Database migration advisory lock acquired.");
         }
 
         try
         {
+            // Выполняем миграции. На этом этапе мы гарантированно единственные монопольные владельцы контекста схемы.
             await _dbContext.Database.MigrateAsync(cancellationToken);
-            _logger.LogInformation("Pending migrations applied.");
+            _logger.LogInformation("Pending migrations applied successfully.");
 
             await SeedRolesAsync();
             await SeedAdminUserAsync();
@@ -69,27 +69,39 @@ public class DbInitializerService : IDbInitializer
         }
         catch (Exception ex)
         {
-            _logger.LogCritical(ex, "Failed to initialize database.");
+            _logger.LogCritical(ex, "Database initialization failed critically during migration or seeding.");
             throw;
         }
         finally
         {
-            await using NpgsqlCommand unlockCmd = new($"SELECT pg_advisory_unlock({lockId})", connection);
-            _ = await unlockCmd.ExecuteNonQueryAsync(cancellationToken);
+            // Защита от Exception Masking: выполняем разблокировку только если соединение «живо»
+            if (connection.State == ConnectionState.Open)
+            {
+                try
+                {
+                    // Используем CancellationToken.None, чтобы гарантировать выполнение команды при отмене родительского потока
+                    await using var unlockCmd = new NpgsqlCommand($"SELECT pg_advisory_unlock({MigrationAdvisoryLockId})", connection);
+                    _ = await unlockCmd.ExecuteNonQueryAsync(CancellationToken.None);
+                    _logger.LogInformation("Database migration advisory lock released successfully.");
+                }
+                catch (Exception unlockEx)
+                {
+                    // Логируем ошибку разблокировки, но не пробрасываем её вверх, чтобы не затереть оригинальное исключение из блока try
+                    _logger.LogError(unlockEx, "Failed to release database migration advisory lock explicitly. Postgres will release it upon connection closure.");
+                }
+            }
         }
     }
 
     public async Task SeedAsync()
     {
-        // 1. Сидируем роли (метод private)
         await SeedRolesAsync();
-
-        // 2. Сидируем админа (метод private). Тесты НЕ должны остаться без системных юзеров!
         await SeedAdminUserAsync();
     }
+
     private async Task SeedRolesAsync()
     {
-        string[] roles = { Roles.Admin, Roles.Organizer, Roles.Customer };
+        string[] roles = [Roles.Admin, Roles.Organizer, Roles.Customer];
         foreach (string role in roles)
         {
             if (!await _roleManager.RoleExistsAsync(role))
@@ -97,17 +109,18 @@ public class DbInitializerService : IDbInitializer
                 IdentityResult result = await _roleManager.CreateAsync(new IdentityRole<Guid>(role));
                 if (!result.Succeeded)
                 {
-                    _logger.LogCritical("Failed to create role {Role}: {Errors}", role, string.Join(", ", result.Errors.Select(e => e.Description)));
-                    throw new InvalidOperationException($"Failed to create role {role}");
+                    string errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                    _logger.LogCritical("Failed to create role {Role}: {Errors}", role, errors);
+                    throw new InvalidOperationException($"Failed to create role {role}. Errors: {errors}");
                 }
-                _logger.LogInformation("Created role {Role}", role);
+                _logger.LogInformation("System role '{Role}' seeded successfully.", role);
             }
         }
     }
 
     private async Task SeedAdminUserAsync()
     {
-        string adminEmail = "admin@example.com";
+        const string adminEmail = "admin@example.com";
         ApplicationUser? adminUser = await _userManager.FindByEmailAsync(adminEmail);
         if (adminUser == null)
         {
@@ -120,24 +133,20 @@ public class DbInitializerService : IDbInitializer
             };
 
             string adminPassword = _configuration["Seed:AdminPassword"]
-    ?? throw new InvalidOperationException("Seed:AdminPassword must be configured.");
+                ?? throw new InvalidOperationException("Configuration value 'Seed:AdminPassword' is missing.");
+
             IdentityResult result = await _userManager.CreateAsync(adminUser, adminPassword);
             if (result.Succeeded)
             {
                 _ = await _userManager.AddToRoleAsync(adminUser, Roles.Admin);
-                _logger.LogInformation("Administrator user created.");
+                _logger.LogInformation("Default administrator user seeded successfully.");
             }
             else
             {
-                _logger.LogCritical("Failed to create admin user: {Errors}", string.Join(", ", result.Errors.Select(e => e.Description)));
-                throw new InvalidOperationException("Failed to create admin user");
+                string errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                _logger.LogCritical("Failed to seed admin user: {Errors}", errors);
+                throw new InvalidOperationException($"Failed to seed admin user. Errors: {errors}");
             }
         }
-    }
-
-    private static int GetDeterministicLockId(string connectionString)
-    {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(connectionString));
-        return BitConverter.ToInt32(hash, 0);
     }
 }
