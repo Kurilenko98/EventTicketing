@@ -85,8 +85,8 @@ namespace EventTicketing.Infrastructure.Migrations
 
                     b.Property<string>("TicketTypeNameAtBooking")
                         .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("character varying(255)");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<uint>("Version")
                         .IsConcurrencyToken()

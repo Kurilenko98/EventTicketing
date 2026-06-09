@@ -1,4 +1,5 @@
-﻿using EventTicketing.Domain.Entities;
+﻿using EventTicketing.Domain.Constants;
+using EventTicketing.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -15,7 +16,7 @@ public class BookingItemConfiguration : IEntityTypeConfiguration<BookingItem>
                .HasColumnType("decimal(18,2)");
         builder.Property(bi => bi.TicketTypeNameAtBooking)
                .IsRequired()
-               .HasMaxLength(255);
+               .HasMaxLength(EventConstraints.TicketTypeNameMaxLength);
         builder.Property(bi => bi.EventId)
                .IsRequired();
 
