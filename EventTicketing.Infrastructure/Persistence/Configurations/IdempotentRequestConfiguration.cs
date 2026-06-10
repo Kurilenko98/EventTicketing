@@ -4,8 +4,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EventTicketing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core configuration for the <see cref="IdempotentRequest"/> entity.
+/// </summary>
 public class IdempotentRequestConfiguration : IEntityTypeConfiguration<IdempotentRequest>
 {
+    /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<IdempotentRequest> builder)
     {
         builder.HasKey(x => x.Id);

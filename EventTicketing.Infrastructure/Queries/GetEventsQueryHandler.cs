@@ -10,17 +10,25 @@ using NpgsqlTypes;
 
 namespace EventTicketing.Infrastructure.Queries;
 
+/// <summary>
+/// Handles the <see cref="GetEventsQuery"/> by applying filters, full-text
+/// search, location search with trigrams, and pagination.
+/// </summary>
 public sealed class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, PaginatedList<EventDto>>
 {
     private readonly AppDbContext _context;
     private readonly SearchOptions _searchOptions;
 
+    /// <summary>
+    /// Initializes a new instance with the database context and search options.
+    /// </summary>
     public GetEventsQueryHandler(AppDbContext context, IOptions<SearchOptions> searchOptions)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _searchOptions = searchOptions?.Value ?? throw new ArgumentNullException(nameof(searchOptions));
     }
 
+    /// <inheritdoc/>
     public async Task<PaginatedList<EventDto>> Handle(GetEventsQuery request, CancellationToken ct)
     {
         var query = _context.Events.AsNoTracking().AsQueryable();
@@ -39,7 +47,7 @@ public sealed class GetEventsQueryHandler : IRequestHandler<GetEventsQuery, Pagi
 
         if (!string.IsNullOrWhiteSpace(request.Location))
         {
-            // Безопасное экранирование wildcard-символов LIKE
+            // Escape wildcard characters to prevent unintended pattern matching.
             var escaped = request.Location
                 .Replace(@"\", @"\\")
                 .Replace("%", @"\%")

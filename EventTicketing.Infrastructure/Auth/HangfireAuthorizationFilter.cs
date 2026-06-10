@@ -1,15 +1,14 @@
 ﻿using EventTicketing.Domain.Constants;
 using Hangfire.Dashboard;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace EventTicketing.Infrastructure.Auth
 {
+    /// <summary>
+    /// Restricts the Hangfire Dashboard to users with the Admin role.
+    /// </summary>
     public class HangfireAuthorizationFilter : IDashboardAuthorizationFilter
     {
+        /// <inheritdoc/>
         public bool Authorize(DashboardContext context)
         {
             var httpContext = context.GetHttpContext();
@@ -19,5 +18,4 @@ namespace EventTicketing.Infrastructure.Auth
             return httpContext.User.IsInRole(Roles.Admin);
         }
     }
-
 }

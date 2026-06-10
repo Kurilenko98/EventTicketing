@@ -7,12 +7,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Infrastructure.Queries;
 
+/// <summary>
+/// Handles the <see cref="GetMyBookingsQuery"/> by projecting booking summaries
+/// for the specified user.
+/// </summary>
 public class GetMyBookingsQueryHandler : IRequestHandler<GetMyBookingsQuery, PaginatedList<BookingSummaryDto>>
 {
     private readonly AppDbContext _context;
+
+    /// <summary>
+    /// Initializes a new instance with the database context.
+    /// </summary>
     public GetMyBookingsQueryHandler(AppDbContext context) =>
         _context = context ?? throw new ArgumentNullException(nameof(context));
 
+    /// <inheritdoc/>
     public async Task<PaginatedList<BookingSummaryDto>> Handle(GetMyBookingsQuery request, CancellationToken ct)
     {
         var query = _context.Bookings

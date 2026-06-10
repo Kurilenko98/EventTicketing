@@ -4,8 +4,14 @@ using FluentValidation;
 
 namespace EventTicketing.Application.Features.Events.Validation;
 
+/// <summary>
+/// Validates the <see cref="CreateEventCommand"/>.
+/// </summary>
 public sealed class CreateEventCommandValidator : AbstractValidator<CreateEventCommand>
 {
+    /// <summary>
+    /// Initializes the validation rules.
+    /// </summary>
     public CreateEventCommandValidator()
     {
         RuleFor(x => x.OrganizerId).NotEmpty().WithMessage("OrganizerId is required.");

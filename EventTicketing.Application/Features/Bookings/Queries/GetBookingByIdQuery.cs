@@ -2,10 +2,13 @@
 
 namespace EventTicketing.Application.Features.Bookings.Queries
 {
+    /// <summary>
+    /// Query to retrieve full details of a single booking.
+    /// </summary>
     public record GetBookingByIdQuery(Guid BookingId) : IRequest<BookingDto>;
 
     /// <summary>
-    /// Full booking details.
+    /// Full booking details returned to the client.
     /// </summary>
     public record BookingDto(
         Guid Id,
@@ -17,7 +20,7 @@ namespace EventTicketing.Application.Features.Bookings.Queries
     );
 
     /// <summary>
-    /// A line item within a booking.
+    /// A line item within a booking, representing a ticket type reservation.
     /// </summary>
     public record BookingItemDto(Guid TicketTypeId, string TicketTypeName, int Quantity, decimal Price);
 

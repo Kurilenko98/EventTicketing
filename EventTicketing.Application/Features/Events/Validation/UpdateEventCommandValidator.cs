@@ -4,8 +4,14 @@ using FluentValidation;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
+/// <summary>
+/// Validates the <see cref="UpdateEventCommand"/>.
+/// </summary>
 public sealed class UpdateEventCommandValidator : AbstractValidator<UpdateEventCommand>
 {
+    /// <summary>
+    /// Initializes the validation rules.
+    /// </summary>
     public UpdateEventCommandValidator()
     {
         RuleFor(x => x.Id).NotEmpty();

@@ -5,14 +5,16 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace EventTicketing.Presentation.Filters;
 
 /// <summary>
-/// Validates the presence of the Idempotency-Key header.
-/// Returns a standardized RFC 7807 Problem Details response if missing.
+/// Action filter that enforces the presence of the <c>Idempotency-Key</c> header
+/// on mutating endpoints. Returns a standardized RFC 7807 Problem Details response
+/// if the header is missing or blank.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class RequireIdempotencyKeyAttribute : Attribute, IAsyncActionFilter
 {
     private const string IdempotencyKeyHeader = "Idempotency-Key";
 
+    /// <inheritdoc/>
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         if (!context.HttpContext.Request.Headers.TryGetValue(IdempotencyKeyHeader, out var headerValue) ||

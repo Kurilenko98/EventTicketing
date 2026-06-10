@@ -6,12 +6,19 @@ using Microsoft.Extensions.Options;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Background service that periodically triggers the <see cref="OutboxProcessorJob"/>
+/// to publish pending outbox messages.
+/// </summary>
 public class OutboxBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<OutboxBackgroundService> _logger;
     private readonly TimeSpan _period;
 
+    /// <summary>
+    /// Initializes the service with the configured polling interval.
+    /// </summary>
     public OutboxBackgroundService(
         IServiceScopeFactory scopeFactory,
         ILogger<OutboxBackgroundService> logger,
@@ -22,6 +29,7 @@ public class OutboxBackgroundService : BackgroundService
         _period = TimeSpan.FromSeconds(options.Value.OutboxProcessingIntervalSeconds);
     }
 
+    /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("OutboxBackgroundService started with interval: {Interval}s.", _period.TotalSeconds);
@@ -51,7 +59,7 @@ public class OutboxBackgroundService : BackgroundService
         }
         catch (OperationCanceledException)
         {
-            // Штатный выход из асинхронного ожидания таймера
+            // Normal exit when the timer is cancelled.
         }
 
         _logger.LogInformation("OutboxBackgroundService successfully stopped.");

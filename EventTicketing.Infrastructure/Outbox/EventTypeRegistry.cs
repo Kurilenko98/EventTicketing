@@ -5,6 +5,11 @@ using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Outbox;
 
+/// <summary>
+/// Registry that scans the domain assembly for types decorated with
+/// <see cref="OutboxEventKeyAttribute"/> and provides bidirectional mapping
+/// between type and string key, as well as deserialization with optional migration.
+/// </summary>
 public sealed class EventTypeRegistry : IEventTypeRegistry
 {
     private readonly Dictionary<string, Type> _keyToType = new();
@@ -12,6 +17,10 @@ public sealed class EventTypeRegistry : IEventTypeRegistry
     private readonly Dictionary<string, Func<JsonElement, object>> _migrators = new();
     private readonly JsonSerializerOptions _options;
 
+    /// <summary>
+    /// Initializes the registry by scanning the domain assembly for
+    /// <see cref="INotification"/> types carrying <see cref="OutboxEventKeyAttribute"/>.
+    /// </summary>
     public EventTypeRegistry(
         JsonSerializerOptions options,
         IEnumerable<IEventMigrator> migrators)
@@ -53,6 +62,7 @@ public sealed class EventTypeRegistry : IEventTypeRegistry
         }
     }
 
+    /// <inheritdoc/>
     public string GetKey(Type eventType)
     {
         ArgumentNullException.ThrowIfNull(eventType);
@@ -64,6 +74,7 @@ public sealed class EventTypeRegistry : IEventTypeRegistry
         return key;
     }
 
+    /// <inheritdoc/>
     public object Deserialize(string key, string jsonData)
     {
         if (string.IsNullOrWhiteSpace(key))

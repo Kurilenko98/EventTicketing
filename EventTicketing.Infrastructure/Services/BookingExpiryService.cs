@@ -10,6 +10,10 @@ using System.Data;
 
 namespace EventTicketing.Infrastructure.Services;
 
+/// <summary>
+/// Processes expired bookings in micro-batches, releasing inventory and raising
+/// <see cref="Domain.Events.BookingExpiredEvent"/>.
+/// </summary>
 public class BookingExpiryService : IBookingExpiryService
 {
     private const int MicroBatchSize = 10;
@@ -18,6 +22,9 @@ public class BookingExpiryService : IBookingExpiryService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BookingExpiryService> _logger;
 
+    /// <summary>
+    /// Initializes a new instance with required dependencies.
+    /// </summary>
     public BookingExpiryService(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
@@ -28,15 +35,13 @@ public class BookingExpiryService : IBookingExpiryService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    // File: \EventTicketing.Infrastructure\Services\BookingExpiryService.cs
-
+    /// <inheritdoc/>
     public async Task ProcessExpiredBookingsAsync(CancellationToken ct)
     {
         int totalProcessed = 0;
         bool hasMore = true;
 
-        // ОПТИМИЗАЦИЯ HIGH-LOAD: Выносим Scope и DbContext за пределы цикла.
-        // Исключаем connection churning (постоянный запрос/возврат соединений в пул) и лишние аллокации.
+        // Single scope and DbContext for the entire cycle to avoid connection churn.
         using var scope = _scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var cancellationService = scope.ServiceProvider.GetRequiredService<IBookingCancellationService>();
@@ -48,11 +53,8 @@ public class BookingExpiryService : IBookingExpiryService
             await using var tx = await context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
             try
             {
-                // Строгое приведение статуса к строке (или числу, в зависимости от конфигурации маппинга в EF)
                 string statusParam = BookingStatus.Pending.ToString();
 
-                // Безопасный Raw SQL через инструмент .NET 9 (.SqlQuery<T>).
-                // Переменные {statusParam} и {now} автоматически преобразуются движком EF Core в параметры СУБД ($1, $2).
                 var expiredBookingIds = await context.Database
                     .SqlQuery<Guid>($@"
                     SELECT ""Id""
@@ -72,7 +74,6 @@ public class BookingExpiryService : IBookingExpiryService
 
                 hasMore = expiredBookingIds.Count == MicroBatchSize;
 
-                // Загружаем сущности по полученным ID в рамках этой же транзакции
                 var bookings = await context.Bookings
                     .Where(b => expiredBookingIds.Contains(b.Id))
                     .Include(b => b.Items)
@@ -110,8 +111,7 @@ public class BookingExpiryService : IBookingExpiryService
             }
             finally
             {
-                // КРИТИЧЕСКИ ВАЖНО: Очищаем ChangeTracker после каждого батча.
-                // Предотвращает раздувание кучи (памяти) отслеживаемыми сущностями в долгоживущем DbContext.
+                // Prevent memory bloat in long-lived DbContext.
                 context.ChangeTracker.Clear();
             }
         }
@@ -120,6 +120,10 @@ public class BookingExpiryService : IBookingExpiryService
             _logger.LogInformation("Expired bookings processed: {Count}", totalProcessed);
     }
 
+    /// <summary>
+    /// Detects deadlock (40P01) and lock-not-available (55P03) exceptions from PostgreSQL.
+    /// The latter is relevant when using advisory locks or <c>SKIP LOCKED</c> with contentious resources.
+    /// </summary>
     private static bool IsDeadlockOrLockException(Exception ex, out string? sqlState)
     {
         sqlState = null;

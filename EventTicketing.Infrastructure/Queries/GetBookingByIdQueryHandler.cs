@@ -9,23 +9,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Infrastructure.Queries;
 
+/// <summary>
+/// Handles the <see cref="GetBookingByIdQuery"/> by projecting the booking
+/// details directly from the database.
+/// </summary>
 public sealed class GetBookingByIdQueryHandler : IRequestHandler<GetBookingByIdQuery, BookingDto>
 {
     private readonly AppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>
+    /// Initializes a new instance with the database context and current user service.
+    /// </summary>
     public GetBookingByIdQueryHandler(AppDbContext context, ICurrentUserService currentUserService)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
+    /// <inheritdoc/>
     public async Task<BookingDto> Handle(GetBookingByIdQuery request, CancellationToken ct)
     {
         var userId = _currentUserService.GetRequiredUserId();
         var isAdmin = _currentUserService.IsInRole(Roles.Admin);
 
-        // Используем AsSplitQuery для предотвращения декартова произведения между Items и Tickets.
+        // AsSplitQuery is used to prevent a Cartesian product between Items and Tickets.
         var booking = await _context.Bookings
             .AsSplitQuery()
             .Where(b => b.Id == request.BookingId && (b.UserId == userId || isAdmin))

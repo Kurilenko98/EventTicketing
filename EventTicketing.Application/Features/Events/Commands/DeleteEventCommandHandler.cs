@@ -1,5 +1,4 @@
-﻿// EventTicketing.Application/Features/Events/Commands/DeleteEventCommandHandler.cs
-using EventTicketing.Application.Common.Interfaces;
+﻿using EventTicketing.Application.Common.Interfaces;
 using EventTicketing.Application.Common.Interfaces.Repositories;
 using EventTicketing.Domain.Constants;
 using EventTicketing.Domain.Entities;
@@ -8,12 +7,19 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
+/// <summary>
+/// Handles the deletion of an event. Requires organizer or admin role and
+/// verifies that no bookings exist for any of its ticket types.
+/// </summary>
 public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Unit>
 {
     private readonly IEventRepository _eventRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>
+    /// Initializes the handler with required dependencies.
+    /// </summary>
     public DeleteEventCommandHandler(
         IEventRepository eventRepo,
         IUnitOfWork uow,
@@ -24,9 +30,13 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
         _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
+    /// <summary>
+    /// Loads the event with its ticket types, checks authorization, validates
+    /// that no ticket types have existing bookings, calls <c>Delete()</c> on
+    /// the aggregate, and removes it.
+    /// </summary>
     public async Task<Unit> Handle(DeleteEventCommand request, CancellationToken cancellationToken)
     {
-        // Загружаем агрегат с коллекцией типов билетов
         var ev = await _eventRepo.GetByIdWithTicketTypesAsync(request.Id, cancellationToken);
         if (ev is null)
             throw new EntityNotFoundException(nameof(Event), request.Id);
@@ -35,7 +45,6 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
             _currentUserService.GetRequiredUserId(),
             _currentUserService.IsInRole(Roles.Admin));
 
-        // Бизнес-валидация: нельзя удалить мероприятие, если есть связанные бронирования
         var ticketTypeIds = ev.TicketTypes.Select(tt => tt.Id).ToList();
         if (ticketTypeIds.Count > 0)
         {
@@ -47,7 +56,7 @@ public class DeleteEventCommandHandler : IRequestHandler<DeleteEventCommand, Uni
             }
         }
 
-        ev.Delete(); // генерирует EventDeletedEvent
+        ev.Delete();
 
         _eventRepo.Remove(ev);
         await _uow.SaveChangesAsync(cancellationToken);

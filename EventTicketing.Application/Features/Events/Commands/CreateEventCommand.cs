@@ -3,6 +3,9 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
+/// <summary>
+/// Command to create a new event with its ticket types.
+/// </summary>
 public record CreateEventCommand(
     Guid OrganizerId,
     string Title,
@@ -14,4 +17,7 @@ public record CreateEventCommand(
     string IdempotencyKey
 ) : IRequest<Guid>, IIdempotentCommand<Guid>;
 
+/// <summary>
+/// Input model for a ticket type within an event creation command.
+/// </summary>
 public record TicketTypeInput(string Name, decimal Price, int Quantity);

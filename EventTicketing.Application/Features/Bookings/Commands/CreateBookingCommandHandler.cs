@@ -8,6 +8,11 @@ using Microsoft.Extensions.Options;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
+/// <summary>
+/// Handles the creation of a new booking (ticket reservation). Validates
+/// event availability, reserves capacity, and returns the booking ID with
+/// its expiration time.
+/// </summary>
 public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand, CreateBookingResult>
 {
     private readonly IEventRepository _eventRepo;
@@ -17,6 +22,9 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
     private readonly IOptionsSnapshot<BookingOptions> _bookingOptions;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>
+    /// Initializes the handler with required dependencies.
+    /// </summary>
     public CreateBookingCommandHandler(
         IEventRepository eventRepo,
         IBookingRepository bookingRepo,
@@ -33,6 +41,11 @@ public class CreateBookingCommandHandler : IRequestHandler<CreateBookingCommand,
         _currentUserService = currentUserService;
     }
 
+    /// <summary>
+    /// Executes the booking creation logic: loads the event, checks that it
+    /// hasn't started, finds the ticket type, reserves the requested quantity,
+    /// creates a <see cref="Booking"/>, and persists it.
+    /// </summary>
     public async Task<CreateBookingResult> Handle(CreateBookingCommand request, CancellationToken cancellationToken)
     {
         var userId = _currentUserService.GetRequiredUserId();

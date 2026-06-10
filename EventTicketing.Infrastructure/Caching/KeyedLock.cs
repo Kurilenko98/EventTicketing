@@ -1,19 +1,23 @@
 ﻿namespace EventTicketing.Infrastructure.Caching;
 
 /// <summary>
-/// Provides high-performance, thread-safe, keyed, mutual-exclusion locking.
-/// Eliminates race conditions when counting references and dynamically deleting semaphores.
+/// High-performance, thread-safe, keyed mutual-exclusion lock. Used as a local
+/// fallback when the distributed lock is unavailable.
 /// </summary>
+/// <typeparam name="TKey">The key type, must not be null.</typeparam>
 public sealed class KeyedLock<TKey> where TKey : notnull
 {
     private readonly Dictionary<TKey, LockRef> _locks = [];
     private readonly object _syncRoot = new();
 
+    /// <summary>
+    /// Acquires a lock for the given key, waiting up to <paramref name="timeout"/>.
+    /// Returns a disposable token that releases the lock on <see cref="IDisposable.Dispose"/>.
+    /// </summary>
     public async Task<IDisposable> AcquireAsync(TKey key, TimeSpan timeout, CancellationToken ct)
     {
         LockRef lockRef;
 
-        // Синхронная фаза: атомарно получаем или создаем объект блокировки
         lock (_syncRoot)
         {
             if (!_locks.TryGetValue(key, out lockRef!))
@@ -27,7 +31,6 @@ public sealed class KeyedLock<TKey> where TKey : notnull
         bool entered = false;
         try
         {
-            // Асинхронное ожидание происходит строго вне lock(_syncRoot)
             entered = await lockRef.Semaphore.WaitAsync(timeout, ct);
             if (!entered)
             {

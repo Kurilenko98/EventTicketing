@@ -7,15 +7,23 @@ using NpgsqlTypes;
 
 namespace EventTicketing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core configuration for the <see cref="Event"/> entity, including full-text
+/// search and trigram indexes.
+/// </summary>
 public class EventConfiguration : IEntityTypeConfiguration<Event>
 {
     private readonly SearchOptions _searchOptions;
 
+    /// <summary>
+    /// Initializes the configuration with search options.
+    /// </summary>
     public EventConfiguration(SearchOptions searchOptions)
     {
         _searchOptions = searchOptions ?? throw new ArgumentNullException(nameof(searchOptions));
     }
 
+    /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<Event> builder)
     {
         builder.HasKey(e => e.Id);

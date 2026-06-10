@@ -4,21 +4,62 @@ using EventTicketing.Domain.Exceptions;
 
 namespace EventTicketing.Domain.Entities;
 
+/// <summary>
+/// Represents a ticketed event. Root aggregate that owns a collection of
+/// <see cref="TicketType"/> entries.
+/// </summary>
 public class Event : BaseEntity
 {
     private readonly List<TicketType> _ticketTypes = new();
 
+    /// <summary>
+    /// Unique identifier of the event.
+    /// </summary>
     public Guid Id { get; private set; }
+
+    /// <summary>
+    /// The event title.
+    /// </summary>
     public string Title { get; private set; } = null!;
+
+    /// <summary>
+    /// The event description.
+    /// </summary>
     public string Description { get; private set; } = null!;
+
+    /// <summary>
+    /// When the event starts.
+    /// </summary>
     public DateTimeOffset StartDate { get; private set; }
+
+    /// <summary>
+    /// When the event ends. Must be after <see cref="StartDate"/>.
+    /// </summary>
     public DateTimeOffset EndDate { get; private set; }
+
+    /// <summary>
+    /// The physical or virtual location of the event.
+    /// </summary>
     public string Location { get; private set; } = null!;
+
+    /// <summary>
+    /// Timestamp when the event was created in the system.
+    /// </summary>
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>
+    /// The user who organizes the event.
+    /// </summary>
     public Guid OrganizerId { get; private set; }
 
+    /// <summary>
+    /// The ticket types available for this event.
+    /// </summary>
     public IReadOnlyCollection<TicketType> TicketTypes => _ticketTypes.AsReadOnly();
 
+    /// <summary>
+    /// Creates a new event and raises an <see cref="EventCreatedEvent"/>.
+    /// </summary>
     public Event(string title, string description, DateTimeOffset startDate, DateTimeOffset endDate,
                  string location, Guid organizerId, DateTimeOffset createdAt)
     {
@@ -33,8 +74,14 @@ public class Event : BaseEntity
         AddDomainEvent(new EventCreatedEvent(Id));
     }
 
+    /// <summary>
+    /// Parameterless constructor for EF Core materialization.
+    /// </summary>
     private Event() { }
 
+    /// <summary>
+    /// Updates the event details and raises an <see cref="EventUpdatedEvent"/>.
+    /// </summary>
     public void UpdateDetails(string title, string description, DateTimeOffset startDate, DateTimeOffset endDate, string location)
     {
         if (string.IsNullOrWhiteSpace(title))
@@ -50,6 +97,10 @@ public class Event : BaseEntity
         AddDomainEvent(new EventUpdatedEvent(Id));
     }
 
+    /// <summary>
+    /// Synchronizes the ticket type collection with the provided input. Returns
+    /// the IDs of removed ticket types for downstream cache invalidation.
+    /// </summary>
     public IReadOnlyCollection<Guid> UpdateTicketTypes(IEnumerable<TicketTypeInfo> inputs)
     {
         var inputIds = inputs.Where(t => t.Id.HasValue).Select(t => t.Id!.Value).ToHashSet();
@@ -90,6 +141,10 @@ public class Event : BaseEntity
         return removedIds;
     }
 
+    /// <summary>
+    /// Marks the event for deletion. Raises an <see cref="EventDeletedEvent"/>.
+    /// Fails if any ticket type has active reservations.
+    /// </summary>
     public void Delete()
     {
         if (_ticketTypes.Any(tt => tt.Remaining < tt.Quantity))
@@ -99,6 +154,10 @@ public class Event : BaseEntity
         AddDomainEvent(new EventDeletedEvent(Id));
     }
 
+    /// <summary>
+    /// Ensures the event has not already started. Used to prevent bookings on
+    /// past events.
+    /// </summary>
     public void EnsureIsUpcoming(DateTimeOffset now)
     {
         if (StartDate <= now)
@@ -107,12 +166,18 @@ public class Event : BaseEntity
         }
     }
 
+    /// <summary>
+    /// Verifies that the given user is either the organizer of the event or an admin.
+    /// </summary>
     public void EnsureCanBeModifiedBy(Guid userId, bool isAdmin)
     {
         if (OrganizerId != userId && !isAdmin)
             throw new UnauthorizedDomainException("Only the organizer or admin can modify this event.");
     }
 
+    /// <summary>
+    /// Adds a new ticket type to the event and returns the created entity.
+    /// </summary>
     public TicketType AddTicketType(string name, decimal price, int quantity)
     {
         var ticketType = new TicketType(name, price, quantity, Id);

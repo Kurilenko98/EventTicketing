@@ -3,8 +3,14 @@ using FluentValidation;
 
 namespace EventTicketing.Application.Features.Bookings.Validation;
 
+/// <summary>
+/// Validates the <see cref="GetMyBookingsQuery"/>.
+/// </summary>
 public class GetMyBookingsQueryValidator : AbstractValidator<GetMyBookingsQuery>
 {
+    /// <summary>
+    /// Initializes the validation rules.
+    /// </summary>
     public GetMyBookingsQueryValidator()
     {
         RuleFor(x => x.PageNumber).GreaterThanOrEqualTo(1);

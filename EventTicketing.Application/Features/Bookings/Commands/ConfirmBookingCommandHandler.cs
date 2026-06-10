@@ -8,6 +8,11 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
+/// <summary>
+/// Handles the confirmation of a pending booking. Generates ticket numbers,
+/// transitions the booking to Confirmed, and provides application-level
+/// idempotency when the idempotent request record is missing.
+/// </summary>
 public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingCommand, ConfirmBookingResult>
 {
     private readonly IBookingRepository _bookingRepo;
@@ -16,6 +21,9 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
     private readonly ITicketNumberGenerator _ticketNumberGenerator;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>
+    /// Initializes the handler with required dependencies.
+    /// </summary>
     public ConfirmBookingCommandHandler(
         IBookingRepository bookingRepo,
         IUnitOfWork uow,
@@ -30,6 +38,11 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
         _currentUserService = currentUserService;
     }
 
+    /// <summary>
+    /// Executes the confirmation logic. If the booking is already confirmed,
+    /// returns the existing ticket numbers without side effects (application-level
+    /// idempotency fallback).
+    /// </summary>
     public async Task<ConfirmBookingResult> Handle(ConfirmBookingCommand request, CancellationToken cancellationToken)
     {
         var booking = await _bookingRepo.GetByIdWithItemsAsync(request.BookingId, cancellationToken);
@@ -42,11 +55,8 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
         if (booking.Status == BookingStatus.Confirmed)
         {
-            // Страховочный рубеж аппликативной идемпотентности.
-            // Срабатывает только если запись в IdempotentRequests была истечена/удалена
-            // (IdempotentTransactionBehavior обработал бы это раньше при наличии ключа).
-            // Намеренно не вызываем booking.Confirm(), не генерируем доменные события,
-            // не вызываем SaveChangesAsync — чистый read-only путь.
+            // Application-level idempotency fallback when the IdempotentRequests
+            // record has expired or been cleaned up.
             var numbers = booking.Tickets.Select(t => t.TicketNumber).ToList();
             return new ConfirmBookingResult(numbers);
         }
@@ -59,8 +69,8 @@ public class ConfirmBookingCommandHandler : IRequestHandler<ConfirmBookingComman
 
         booking.Confirm(now, ticketNumbers);
 
-        // EF Core treats client-generated Guid-keyed entities in tracked navigation collections
-        // as Modified (not Added). Explicit Add forces EntityState.Added → INSERT.
+        // EF Core treats client-generated Guid-keyed entities in tracked navigation
+        // collections as Modified. Explicit Add forces EntityState.Added.
         _bookingRepo.AddTickets(booking.Tickets);
 
         await _uow.SaveChangesAsync(cancellationToken);

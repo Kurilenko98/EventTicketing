@@ -26,18 +26,29 @@ using System.Reflection;
 
 namespace EventTicketing.Infrastructure;
 
+/// <summary>
+/// Registers all infrastructure-layer services into the DI container.
+/// </summary>
 public static class DependencyInjection
 {
+    /// <summary>
+    /// Configures infrastructure services including database, identity, caching,
+    /// authentication, repositories, unit of work, background jobs, and MediatR
+    /// pipeline behaviors.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <returns>The modified service collection.</returns>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // 1. Системные сервисы управления контекстом
+        // 1. System context management services
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton(new InfrastructureJsonOptions());
         services.AddMemoryCache();
         services.AddOptions<BackgroundServicesOptions>().Bind(configuration.GetSection(BackgroundServicesOptions.SectionName)).ValidateDataAnnotations().ValidateOnStart();
 
-        // 2. Персистентность данных (PostgreSQL & Identity)
+        // 2. Data persistence (PostgreSQL & Identity)
         services.AddDbContext<AppDbContext>((serviceProvider, options) =>
             options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
 
@@ -48,7 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IDbInitializer, DbInitializerService>();
         services.AddHostedService<DbInitializer>();
 
-        // 3. Безопасность и криптография (JWT)
+        // 3. Security and cryptography (JWT)
         services.AddAuthentication(options =>
         {
             options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
@@ -60,7 +71,7 @@ public static class DependencyInjection
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, ConfigureJwtBearerOptions>();
         services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 
-        // 4. Строго типизированные параметры (Options)
+        // 4. Strongly-typed options
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         services.Configure<BookingOptions>(configuration.GetSection(BookingOptions.SectionName));
         services.Configure<ConcurrencyRetryOptions>(configuration.GetSection(ConcurrencyRetryOptions.Position));
@@ -73,7 +84,7 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
-        // 5. Распределенное кэширование и блокировки (Redis)
+        // 5. Distributed caching and locking (Redis)
         services.AddSingleton<IConnectionMultiplexer>(sp =>
         {
             var redisOptions = sp.GetRequiredService<IOptions<RedisOptions>>().Value;
@@ -90,17 +101,17 @@ public static class DependencyInjection
         services.AddScoped<ICacheService, RedisCacheService>();
         services.AddSingleton<IDistributedLock, RedisLockService>();
 
-        // 6. Реализации интерфейсов доступа к данным (Repositories & Unit of Work)
+        // 6. Data access (Repositories & Unit of Work)
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddSingleton<IDatabaseExceptionAnalyzer, PostgresDatabaseExceptionAnalyzer>();
 
-        // 7. Подключение доменных сервисов ядра
+        // 7. Domain services
         services.AddSingleton<ITicketNumberGenerator, TicketNumberGenerator>();
         services.AddDomainServices();
 
-        // 8. Обработка очередей сообщений и фоновые задачи (Outbox / Inbox)
+        // 8. Message processing and background jobs (Outbox / Inbox)
         services.AddSingleton<IBookingExpiryService, BookingExpiryService>();
         services.AddTransient<IdempotentKeyCleanupJob>();
         services.AddTransient<CleanupOldOutboxMessagesJob>();
@@ -122,14 +133,14 @@ public static class DependencyInjection
             return new EventTypeRegistry(jsonOptions, migrators);
         });
 
-        // Дедупликация входящих сообщений (Inbox Pattern)
+        // Inbound message deduplication (Inbox Pattern)
         services.TryDecorate(typeof(INotificationHandler<>), typeof(InboxIdempotencyDecorator<>));
 
-        // 9. Конвейер MediatR: кэширование первым, затем идемпотентность и транзакции
+        // 9. MediatR pipeline: caching first, then idempotency and transactions
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(QueryCachingBehavior<,>));
         services.AddTransient(typeof(IPipelineBehavior<,>), typeof(IdempotentTransactionBehavior<,>));
 
-        // Провайдеры тегов кэширования
+        // Cache tag providers
         services.AddTransient<ICacheTagProvider<GetEventByIdQuery>, GetEventByIdCacheTagProvider>();
 
         return services;

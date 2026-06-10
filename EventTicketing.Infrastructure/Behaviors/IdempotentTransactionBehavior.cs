@@ -16,6 +16,14 @@ using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
+/// <summary>
+/// MediatR pipeline behavior that guarantees idempotent execution of commands
+/// implementing <see cref="IIdempotentCommand{TResponse}"/>. Uses an
+/// <see cref="IdempotentRequest"/> record in the database as a locking and
+/// caching mechanism, with a retry policy for concurrency conflicts.
+/// </summary>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TResponse">The response type.</typeparam>
 public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IIdempotentCommand<TResponse>
@@ -29,9 +37,13 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> _logger;
     private readonly IDatabaseExceptionAnalyzer _dbExceptionAnalyzer;
-    private readonly ICurrentUserService _currentUserService; // new
+    private readonly ICurrentUserService _currentUserService;
     private readonly ResiliencePipeline<TResponse> _retryPipeline;
 
+    /// <summary>
+    /// Initializes the behavior with all required dependencies and builds the
+    /// retry pipeline for <see cref="DbUpdateConcurrencyException"/>.
+    /// </summary>
     public IdempotentTransactionBehavior(
         AppDbContext db,
         IUnitOfWork uow,
@@ -40,7 +52,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
         IOptions<ConcurrencyRetryOptions> retryOptions,
         ILogger<IdempotentTransactionBehavior<TRequest, TResponse>> logger,
         IDatabaseExceptionAnalyzer dbExceptionAnalyzer,
-        ICurrentUserService currentUserService) // added
+        ICurrentUserService currentUserService)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _uow = uow ?? throw new ArgumentNullException(nameof(uow));
@@ -69,6 +81,7 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
             .Build();
     }
 
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(
         TRequest request,
         RequestHandlerDelegate<TResponse> next,
@@ -100,7 +113,6 @@ public sealed class IdempotentTransactionBehavior<TRequest, TResponse>
             return await _retryPipeline.ExecuteAsync(
                 callback: async ctx =>
                 {
-                    // Pass dbKey and next delegate via closure
                     return await ExecuteAttemptAsync(dbKey, next, ctx.CancellationToken);
                 },
                 context: pollyCtx);

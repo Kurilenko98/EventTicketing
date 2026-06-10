@@ -8,12 +8,20 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Events.Commands;
 
+/// <summary>
+/// Handles updates to an event's details and ticket types. Enforces that
+/// ticket types with existing bookings cannot be deleted or have their price
+/// changed.
+/// </summary>
 public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Unit>
 {
     private readonly IEventRepository _eventRepo;
     private readonly IUnitOfWork _uow;
     private readonly ICurrentUserService _currentUserService;
 
+    /// <summary>
+    /// Initializes the handler with required dependencies.
+    /// </summary>
     public UpdateEventCommandHandler(
         IEventRepository eventRepo,
         IUnitOfWork uow,
@@ -24,6 +32,11 @@ public class UpdateEventCommandHandler : IRequestHandler<UpdateEventCommand, Uni
         _currentUserService = currentUserService ?? throw new ArgumentNullException(nameof(currentUserService));
     }
 
+    /// <summary>
+    /// Loads the event, checks authorization, identifies ticket types to remove,
+    /// validates that removed types have no bookings, then delegates to the
+    /// aggregate methods for updating details and ticket types.
+    /// </summary>
     public async Task<Unit> Handle(UpdateEventCommand request, CancellationToken cancellationToken)
     {
         var ev = await _eventRepo.GetByIdWithTicketTypesAsync(request.Id, cancellationToken)

@@ -3,10 +3,13 @@
 namespace EventTicketing.Domain.Services;
 
 /// <summary>
-/// Domain service for coordinating cancellations and expirations of reservations.
+/// Default implementation of <see cref="IBookingCancellationService"/>.
+/// Requires that the <see cref="BookingItem.TicketType"/> navigation property
+/// is eagerly loaded; otherwise an <see cref="InvalidOperationException"/> is thrown.
 /// </summary>
 internal sealed class BookingCancellationService : IBookingCancellationService
 {
+    /// <inheritdoc/>
     public void CancelBooking(Booking booking)
     {
         ArgumentNullException.ThrowIfNull(booking);
@@ -14,6 +17,7 @@ internal sealed class BookingCancellationService : IBookingCancellationService
         booking.Cancel();
     }
 
+    /// <inheritdoc/>
     public void ExpireBooking(Booking booking, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(booking);
@@ -21,6 +25,11 @@ internal sealed class BookingCancellationService : IBookingCancellationService
         booking.Expire(now);
     }
 
+    /// <summary>
+    /// Iterates through all booking items and calls <see cref="TicketType.Release"/>
+    /// on each associated ticket type. The <see cref="BookingItem.TicketType"/>
+    /// navigation must be loaded.
+    /// </summary>
     private static void ReleaseInventory(Booking booking)
     {
         foreach (var item in booking.Items)

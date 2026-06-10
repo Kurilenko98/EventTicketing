@@ -7,11 +7,18 @@ using Microsoft.AspNetCore.Identity;
 
 namespace EventTicketing.Infrastructure.Auth.Handlers;
 
+/// <summary>
+/// Handles new user registration. Creates the user in the identity store and
+/// assigns the <see cref="Roles.Customer"/> role.
+/// </summary>
 public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Unit>
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly TimeProvider _timeProvider;
 
+    /// <summary>
+    /// Initializes a new instance with the user manager and time provider.
+    /// </summary>
     public RegisterCommandHandler(
         UserManager<ApplicationUser> userManager,
         TimeProvider timeProvider)
@@ -20,6 +27,7 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Un
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
+    /// <inheritdoc/>
     public async Task<Unit> Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
         ApplicationUser user = new()
@@ -45,6 +53,10 @@ public sealed class RegisterCommandHandler : IRequestHandler<RegisterCommand, Un
         return Unit.Value;
     }
 
+    /// <summary>
+    /// Converts a collection of <see cref="IdentityError"/> into an
+    /// <see cref="IdentityOperationException"/> grouped by error code.
+    /// </summary>
     private static IdentityOperationException MapIdentityErrorsToException(IEnumerable<IdentityError> errors)
     {
         var mappedErrors = errors

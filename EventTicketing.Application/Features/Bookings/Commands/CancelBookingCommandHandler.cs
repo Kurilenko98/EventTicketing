@@ -8,6 +8,10 @@ using MediatR;
 
 namespace EventTicketing.Application.Features.Bookings.Commands;
 
+/// <summary>
+/// Handles the cancellation of a booking. Validates ownership/admin rights,
+/// delegates to the domain service for inventory release, and persists changes.
+/// </summary>
 public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand, Unit>
 {
     private readonly IBookingRepository _bookingRepo;
@@ -15,6 +19,9 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
     private readonly ICurrentUserService _currentUserService;
     private readonly IBookingCancellationService _cancellationService;
 
+    /// <summary>
+    /// Initializes the handler with required dependencies.
+    /// </summary>
     public CancelBookingCommandHandler(
         IBookingRepository bookingRepo,
         IUnitOfWork uow,
@@ -27,6 +34,11 @@ public class CancelBookingCommandHandler : IRequestHandler<CancelBookingCommand,
         _cancellationService = cancellationService;
     }
 
+    /// <summary>
+    /// Executes the cancellation logic: loads the booking with its full graph,
+    /// checks authorization, invokes <see cref="IBookingCancellationService.CancelBooking"/>,
+    /// and saves the changes.
+    /// </summary>
     public async Task<Unit> Handle(CancelBookingCommand request, CancellationToken cancellationToken)
     {
         var booking = await _bookingRepo.GetByIdWithItemsAsync(request.BookingId, cancellationToken);

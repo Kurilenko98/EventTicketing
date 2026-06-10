@@ -5,8 +5,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EventTicketing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core configuration for the <see cref="Ticket"/> entity.
+/// </summary>
 public class TicketConfiguration : IEntityTypeConfiguration<Ticket>
 {
+    /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<Ticket> builder)
     {
         builder.HasKey(t => t.Id);

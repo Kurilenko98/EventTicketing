@@ -1,9 +1,12 @@
 ﻿namespace EventTicketing.Application.Common.Interfaces;
 
 /// <summary>
-/// Generates unique ticket numbers for confirmed bookings.
+/// Generates cryptographically unique ticket numbers for confirmed bookings.
 /// </summary>
 public interface ITicketNumberGenerator
 {
+    /// <summary>
+    /// Produces a new unique ticket number with the format <c>TCK-{timestamp}-{random hex}</c>.
+    /// </summary>
     string Generate();
 }

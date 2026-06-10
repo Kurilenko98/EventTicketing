@@ -4,8 +4,14 @@ using FluentValidation;
 
 namespace EventTicketing.Application.Features.Bookings.Validation
 {
+    /// <summary>
+    /// Validates the <see cref="CreateBookingCommand"/>.
+    /// </summary>
     public class CreateBookingCommandValidator : AbstractValidator<CreateBookingCommand>
     {
+        /// <summary>
+        /// Initializes the validation rules.
+        /// </summary>
         public CreateBookingCommandValidator()
         {
             RuleFor(x => x.EventId).NotEmpty();

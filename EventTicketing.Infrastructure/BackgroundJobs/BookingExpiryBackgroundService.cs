@@ -7,12 +7,19 @@ using Microsoft.Extensions.Options;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Background service that periodically triggers the expiration of pending bookings
+/// via <see cref="IBookingExpiryService"/>.
+/// </summary>
 public class BookingExpiryBackgroundService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<BookingExpiryBackgroundService> _logger;
     private readonly TimeSpan _period;
 
+    /// <summary>
+    /// Initializes the service with the configured polling interval.
+    /// </summary>
     public BookingExpiryBackgroundService(
         IServiceScopeFactory scopeFactory,
         ILogger<BookingExpiryBackgroundService> logger,
@@ -23,6 +30,7 @@ public class BookingExpiryBackgroundService : BackgroundService
         _period = TimeSpan.FromSeconds(options.Value.BookingExpiryIntervalSeconds);
     }
 
+    /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("BookingExpiryBackgroundService started with interval: {Interval}s.", _period.TotalSeconds);
@@ -52,7 +60,7 @@ public class BookingExpiryBackgroundService : BackgroundService
         }
         catch (OperationCanceledException)
         {
-            // Перехват исключения из WaitForNextTickAsync при отмене токена
+            // Normal exit when the timer is cancelled.
         }
 
         _logger.LogInformation("BookingExpiryBackgroundService successfully stopped.");

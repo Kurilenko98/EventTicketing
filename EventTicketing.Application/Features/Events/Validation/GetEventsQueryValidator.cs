@@ -1,11 +1,16 @@
-﻿// EventTicketing.Application/Features/Events/Queries/GetEventsQueryValidator.cs
-using EventTicketing.Application.Features.Events.Queries;
+﻿using EventTicketing.Application.Features.Events.Queries;
 using FluentValidation;
 
 namespace EventTicketing.Application.Features.Events.Validation;
 
+/// <summary>
+/// Validates the <see cref="GetEventsQuery"/>.
+/// </summary>
 public sealed class GetEventsQueryValidator : AbstractValidator<GetEventsQuery>
 {
+    /// <summary>
+    /// Initializes the validation rules.
+    /// </summary>
     public GetEventsQueryValidator()
     {
         RuleFor(x => x.PageNumber)

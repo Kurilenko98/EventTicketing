@@ -1,5 +1,4 @@
 ﻿using EventTicketing.Application.Common.Interfaces;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -8,28 +7,34 @@ using System.Text;
 
 namespace EventTicketing.Infrastructure.Auth
 {
+    /// <summary>
+    /// Generates a JWT for an authenticated user.
+    /// </summary>
     public class JwtTokenGenerator : IJwtTokenGenerator
     {
         private readonly JwtSettings _jwtSettings;
         private readonly TimeProvider _timeProvider;
 
+        /// <summary>
+        /// Initializes a new instance with JWT settings and time provider.
+        /// </summary>
         public JwtTokenGenerator(IOptions<JwtSettings> jwtSettings, TimeProvider timeProvider)
         {
             _jwtSettings = jwtSettings.Value;
             _timeProvider = timeProvider;
         }
 
+        /// <inheritdoc/>
         public string GenerateToken(IApplicationUser user, IList<string> roles)
         {
-
             if (string.IsNullOrWhiteSpace(user.Email))
                 throw new InvalidOperationException("User email is required for JWT generation.");
 
             var claims = new List<Claim>
             {
-                new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-                new Claim(JwtRegisteredClaimNames.Email, user.Email),
-                new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
+                new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
+                new(JwtRegisteredClaimNames.Email, user.Email),
+                new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
             claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
 
@@ -43,9 +48,8 @@ namespace EventTicketing.Infrastructure.Auth
                 claims: claims,
                 expires: now.AddMinutes(_jwtSettings.ExpireMinutes),
                 signingCredentials: creds);
+
             return new JwtSecurityTokenHandler().WriteToken(token);
         }
     }
-
-
 }

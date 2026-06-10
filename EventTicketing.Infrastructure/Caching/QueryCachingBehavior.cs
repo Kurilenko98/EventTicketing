@@ -6,6 +6,14 @@ using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.Caching;
 
+/// <summary>
+/// MediatR pipeline behavior that intercepts <see cref="ICachedQuery{TResponse}"/>
+/// requests, checks the distributed cache, and on miss executes the handler
+/// while holding a distributed lock to prevent a cache stampede.
+/// Falls back to an in-memory cache if the distributed cache is unavailable.
+/// </summary>
+/// <typeparam name="TRequest">The request type.</typeparam>
+/// <typeparam name="TResponse">The response type.</typeparam>
 public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
     where TRequest : IRequest<TResponse>
 {
@@ -23,6 +31,9 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
     private static readonly TimeSpan LocalLockTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LocalCacheTtl = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// Initializes a new instance with the required caching infrastructure.
+    /// </summary>
     public QueryCachingBehavior(
         ICacheService cacheService,
         IEnumerable<ICacheTagProvider<TRequest>> tagProviders,
@@ -41,6 +52,7 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         _keyedLock = keyedLock ?? throw new ArgumentNullException(nameof(keyedLock));
     }
 
+    /// <inheritdoc/>
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken ct)
     {
         if (request is not ICachedQuery<TResponse> cachedQuery || cachedQuery.BypassCache)
@@ -116,7 +128,6 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
             return await LocalFallbackAsync(cacheKey, next, ct);
         }
 
-        // Ключевой блок: выполнение бизнес-логики и последующая запись в кэш ДО снятия блокировки
         TResponse response;
         try
         {
@@ -126,8 +137,6 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
             {
                 try
                 {
-                    // Токен ct используется здесь легитимно, так как если клиент отменил запрос, 
-                    // нам нет смысла тратить ресурсы на запись в кэш. Но лок снимется гарантированно в finally.
                     await _cacheService.SetAsync(cacheKey, response, cachedQuery.Expiration, ct);
                     var tag = _tagProvider?.GetTag(request);
                     if (!string.IsNullOrEmpty(tag))
@@ -141,7 +150,6 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
         }
         finally
         {
-            // Гарантированное освобождение ресурсов. Окно Cache Stampede полностью закрыто.
             if (isLockAcquired && lockToken is not null)
                 await ReleaseLockSafeAsync(lockKey!, lockToken);
         }
@@ -184,8 +192,6 @@ public sealed class QueryCachingBehavior<TRequest, TResponse> : IPipelineBehavio
     {
         try
         {
-            // Сигнализируем инфраструктуре блокировок о высвобождении. 
-            // CancellationToken.None зашит на уровне реализации RedisLockService.
             await _distributedLock.ReleaseAsync(lockKey, lockToken);
         }
         catch (Exception ex)

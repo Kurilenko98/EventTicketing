@@ -1,11 +1,17 @@
-﻿// EventTicketing.Infrastructure/Extensions/QueryableExtensions.cs
-using EventTicketing.Application.Common.Models;
+﻿using EventTicketing.Application.Common.Models;
 using Microsoft.EntityFrameworkCore;
 
 namespace EventTicketing.Infrastructure.Extensions;
 
+/// <summary>
+/// Extension methods for <see cref="IQueryable{T}"/> to support pagination.
+/// </summary>
 public static class QueryableExtensions
 {
+    /// <summary>
+    /// Converts a query into a <see cref="PaginatedList{T}"/> by counting total items
+    /// and taking the requested page.
+    /// </summary>
     public static async Task<PaginatedList<T>> ToPaginatedListAsync<T>(
         this IQueryable<T> source,
         int pageNumber,

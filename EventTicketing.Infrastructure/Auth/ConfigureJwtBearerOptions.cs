@@ -5,15 +5,23 @@ using System.Text;
 
 namespace EventTicketing.Infrastructure.Auth;
 
+/// <summary>
+/// Configures <see cref="JwtBearerOptions"/> using the application's
+/// <see cref="JwtSettings"/>.
+/// </summary>
 public class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearerOptions>
 {
     private readonly JwtSettings _jwtSettings;
 
+    /// <summary>
+    /// Initializes a new instance with the JWT settings.
+    /// </summary>
     public ConfigureJwtBearerOptions(IOptions<JwtSettings> jwtSettings)
     {
         _jwtSettings = jwtSettings.Value;
     }
 
+    /// <inheritdoc/>
     public void Configure(JwtBearerOptions options)
     {
         options.RequireHttpsMetadata = false;
@@ -31,5 +39,6 @@ public class ConfigureJwtBearerOptions : IConfigureNamedOptions<JwtBearerOptions
         };
     }
 
+    /// <inheritdoc/>
     public void Configure(string? name, JwtBearerOptions options) => Configure(options);
 }

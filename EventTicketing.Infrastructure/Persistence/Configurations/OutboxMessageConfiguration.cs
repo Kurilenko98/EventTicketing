@@ -4,8 +4,12 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace EventTicketing.Infrastructure.Persistence.Configurations;
 
+/// <summary>
+/// EF Core configuration for the <see cref="OutboxMessage"/> entity.
+/// </summary>
 public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage>
 {
+    /// <inheritdoc/>
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
     {
         builder.HasKey(m => m.Id);
@@ -19,7 +23,7 @@ public class OutboxMessageConfiguration : IEntityTypeConfiguration<OutboxMessage
 
         builder.Property(m => m.Status).HasConversion<string>();
 
-        // Частичный индекс для OutboxProcessorJob: только сообщения в очереди
+        // Partial index for the outbox processor: only pending messages ordered by creation time.
         builder.HasIndex(m => m.CreatedAt)
                .HasDatabaseName("IX_OutboxMessages_PendingOrdered")
                .HasFilter("\"Status\" = 'Pending'");

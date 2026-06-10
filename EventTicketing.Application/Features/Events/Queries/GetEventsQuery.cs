@@ -4,6 +4,9 @@ using EventTicketing.Application.Common.Models;
 
 namespace EventTicketing.Application.Features.Events.Queries;
 
+/// <summary>
+/// Query to retrieve a paginated, filterable, and cacheable list of events.
+/// </summary>
 public record GetEventsQuery(
     int PageNumber = 1,
     int PageSize = 10,
@@ -13,7 +16,10 @@ public record GetEventsQuery(
     string? Location = null
 ) : ICachedQuery<PaginatedList<EventDto>>, IVersionedCacheKey
 {
+    /// <inheritdoc/>
     public string CacheKey => GetBaseCacheKey();
+
+    /// <inheritdoc/>
     public TimeSpan? Expiration => TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -29,18 +35,22 @@ public record GetEventsQuery(
         ToDate.HasValue ||
         !string.IsNullOrWhiteSpace(Location);
 
+    /// <inheritdoc/>
     public string GetBaseCacheKey()
     {
         return $"events:list:{PageNumber}:{PageSize}";
     }
 
+    /// <inheritdoc/>
     public string GetVersionKey()
     {
         return CacheConstants.EventsListVersionKey;
     }
 }
 
-
+/// <summary>
+/// Summarized event information for list display.
+/// </summary>
 public record EventDto(
     Guid Id,
     string Title,
@@ -50,4 +60,7 @@ public record EventDto(
     string Location,
     List<TicketTypeDto> TicketTypes);
 
+/// <summary>
+/// Summarized ticket type information within an event list.
+/// </summary>
 public record TicketTypeDto(Guid Id, string Name, decimal Price, int Remaining);

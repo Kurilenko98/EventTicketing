@@ -14,7 +14,7 @@ using System.Reflection;
 var builder = WebApplication.CreateBuilder(args);
 
 // =========================================================================
-// 1. Строгая валидация конфигурации (Fail-Fast паттерн)
+// 1. Strict configuration validation (Fail-Fast pattern)
 // =========================================================================
 builder.Services.AddOptions<JwtSettings>()
     .BindConfiguration("Jwt")
@@ -25,11 +25,11 @@ builder.Services.AddOptions<JwtSettings>()
         if (settings.Key.Length < 32)
             return false;
         return true;
-    }, "Критическая ошибка: JWT Key отсутствует, содержит placeholder или слишком короткий (минимум 32 символа).")
+    }, "Critical error: JWT Key is missing, contains a placeholder, or is too short (minimum 32 characters).")
     .ValidateOnStart();
 
 // =========================================================================
-// 2. Системное логирование (Serilog в качестве основного провайдера)
+// 2. System logging (Serilog as the primary provider)
 // =========================================================================
 builder.Host.UseSerilog((context, config) =>
 {
@@ -39,18 +39,18 @@ builder.Host.UseSerilog((context, config) =>
 });
 
 // =========================================================================
-// 3. Регистрация базовых компонентов ядра (Framework Services)
+// 3. Core framework services registration
 // =========================================================================
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Маршрутизация ошибок через специализированный middleware-компонент
+// Centralized exception handling middleware
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // =========================================================================
-// 4. Сторонние интеграции и планировщики (Hangfire & CORS)
+// 4. Third-party integrations and schedulers (Hangfire & CORS)
 // =========================================================================
 builder.Services.AddHangfire(config =>
     config.UsePostgreSqlStorage(options =>
@@ -67,12 +67,13 @@ builder.Services.AddCors(options =>
         }
         else
         {
-            // Промышленная политика — строгий белый список хостов
+            // Production policy – strict whitelist of allowed origins
             var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]?
                 .Split(',', StringSplitOptions.RemoveEmptyEntries);
 
             if (allowedOrigins is null || allowedOrigins.Length == 0)
-                throw new InvalidOperationException("Критическая ошибка безопасности: CORS AllowedOrigins должен быть настроен для Production среды.");
+                throw new InvalidOperationException(
+                    "Critical security error: CORS AllowedOrigins must be configured for the Production environment.");
 
             policy.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader();
         }
@@ -80,7 +81,7 @@ builder.Services.AddCors(options =>
 });
 
 // =========================================================================
-// 5. Документирование API (Swagger/OpenAPI)
+// 5. API documentation (Swagger/OpenAPI)
 // =========================================================================
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
@@ -117,24 +118,26 @@ builder.Services.AddSwaggerGen(c =>
 });
 
 // =========================================================================
-// ЦЕНТРАЛИЗОВАННАЯ ИНИЦИАЛИЗАЦИЯ МЕДИАТОРА (Composition Root)
+// CENTRALIZED MEDIATR INITIALIZATION (Composition Root)
 // =========================================================================
-// Сканирование сборок выполняется строго в точке сборки хоста. Это позволяет
-// зарегистрировать Query/Command хэндлеры из обеих сборок, сохраняя чистоту границ.
+// Assembly scanning is performed strictly at the host build point. This
+// registers Query/Command handlers from both assemblies while preserving
+// clean layer boundaries.
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(EventTicketing.Application.DependencyInjection).Assembly,
     typeof(EventTicketing.Infrastructure.DependencyInjection).Assembly
 ));
+
 // =========================================================================
-// 6. Инициализация слоев Чистой Архитектуры (Clean Architecture Layers)
+// 6. Clean Architecture layer initialization
 // =========================================================================
-// ВАЖНО: Порядок вызовов критичен! Сначала регистрируется Application, 
-// чтобы ValidationBehavior занял первое место в DI-цепочке MediatR Pipeline.
+// IMPORTANT: Call order is critical! Application is registered first so that
+// ValidationBehavior occupies the first position in the MediatR DI pipeline chain.
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // =========================================================================
-// 7. Мониторинг работоспособности (Health Checks)
+// 7. Health checks
 // =========================================================================
 builder.Services.AddHealthChecks()
     .AddNpgSql(
@@ -148,26 +151,25 @@ builder.Services.AddHealthChecks()
         tags: new[] { "cache" });
 
 // =========================================================================
-// 8. Воркеры и фоновые демоны (Background Hosted Services)
+// 8. Background workers and hosted services
 // =========================================================================
 builder.Services.AddHostedService<OutboxBackgroundService>();
 builder.Services.AddHostedService<BookingExpiryBackgroundService>();
 
-// Сборка приложения
 var app = builder.Build();
 
 // =========================================================================
-// HTTP МАРШРУТИЗАЦИЯ И MIDDLEWARE PIPELINE
+// HTTP ROUTING AND MIDDLEWARE PIPELINE
 // =========================================================================
 
-// 1. Окружение разработчика
+// 1. Developer environment
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// 2. Сквозное логирование HTTP-запросов (Serilog Diagnostic Context)
+// 2. HTTP request logging (Serilog Diagnostic Context)
 app.UseSerilogRequestLogging(options =>
 {
     options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
@@ -177,15 +179,15 @@ app.UseSerilogRequestLogging(options =>
     };
 });
 
-// 3. Безопасность и Глобальная обработка ошибок
+// 3. Security and global error handling
 app.UseCors("Default");
-app.UseExceptionHandler(); // Перехватывает исключения и трансформирует в RFC 7807 Problem Details
+app.UseExceptionHandler();
 
-// 4. Идентификация и Контроль доступа
+// 4. Authentication and authorization
 app.UseAuthentication();
 app.UseAuthorization();
 
-// 5. Конфигурация распределенного планировщика задач (Hangfire Dashboard & Cron Jobs)
+// 5. Distributed scheduler configuration (Hangfire Dashboard & Cron Jobs)
 if (!app.Environment.IsEnvironment("Testing"))
 {
     app.UseHangfireDashboard("/hangfire", new DashboardOptions
@@ -193,7 +195,7 @@ if (!app.Environment.IsEnvironment("Testing"))
         Authorization = new[] { new HangfireAuthorizationFilter() }
     });
 
-    // Регламентные административные задачи (Каждую ночь в 03:00)
+    // Scheduled administrative tasks (every night at 03:00)
     RecurringJob.AddOrUpdate<IdempotentKeyCleanupJob>(
         "cleanup-idempotent-keys",
         job => job.CleanupAsync(CancellationToken.None),
@@ -205,7 +207,7 @@ if (!app.Environment.IsEnvironment("Testing"))
         "0 3 * * *");
 }
 
-// 6. Конечные точки (Endpoints Mapping)
+// 6. Endpoint mapping
 app.MapHealthChecks("/health", new HealthCheckOptions
 {
     Predicate = _ => true,
@@ -214,11 +216,10 @@ app.MapHealthChecks("/health", new HealthCheckOptions
 
 app.MapControllers();
 
-// Запуск приложения
 app.Run();
 
 /// <summary>
-/// Точка входа приложения. Сделана public partial для предоставления доступа 
-/// сборке интеграционных тестов (WebApplicationFactory).
+/// Application entry point. Declared as public partial to provide access
+/// for the integration test assembly using WebApplicationFactory.
 /// </summary>
 public partial class Program { }

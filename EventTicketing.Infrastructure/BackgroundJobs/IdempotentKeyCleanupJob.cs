@@ -6,14 +6,20 @@ using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Scheduled job that removes old and stale idempotency records.
+/// </summary>
 public class IdempotentKeyCleanupJob
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IdempotentKeyCleanupJob> _logger;
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(48);
-    private static readonly TimeSpan StaleLockTimeout = TimeSpan.FromMinutes(10); // запас к 2 мин LockTimeout
+    private static readonly TimeSpan StaleLockTimeout = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Initializes the job with required dependencies.
+    /// </summary>
     public IdempotentKeyCleanupJob(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
@@ -24,6 +30,10 @@ public class IdempotentKeyCleanupJob
         _logger = logger;
     }
 
+    /// <summary>
+    /// Deletes completed idempotency records older than 48 hours and records
+    /// stuck in Processing state past their lock timeout.
+    /// </summary>
     public async Task CleanupAsync(CancellationToken ct = default)
     {
         using var scope = _scopeFactory.CreateScope();
@@ -33,12 +43,10 @@ public class IdempotentKeyCleanupJob
         var oldThreshold = now.Subtract(MaxAge);
         var staleThreshold = now.Subtract(StaleLockTimeout);
 
-        // Удаляем старые завершённые записи (старше 48 ч)
         var deletedCompleted = await db.IdempotentRequests
             .Where(r => r.OccurredAt < oldThreshold)
             .ExecuteDeleteAsync(ct);
 
-        // Удаляем зависшие Processing‑записи, у которых время блокировки истекло
         var deletedStale = await db.IdempotentRequests
             .Where(r => r.Status == IdempotentRequestStatus.Processing && r.LockedUntil < staleThreshold)
             .ExecuteDeleteAsync(ct);

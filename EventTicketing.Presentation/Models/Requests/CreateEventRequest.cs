@@ -3,7 +3,7 @@
 namespace EventTicketing.Presentation.Models.Requests;
 
 /// <summary>
-/// Request body for creating a new event.
+/// Request body for creating a new event with its ticket types.
 /// </summary>
 public record CreateEventRequest(
     string Title,

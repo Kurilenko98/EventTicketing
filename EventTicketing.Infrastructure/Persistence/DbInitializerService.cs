@@ -10,10 +10,12 @@ using System.Data;
 
 namespace EventTicketing.Infrastructure.Persistence;
 
+/// <summary>
+/// Implements <see cref="IDbInitializer"/> using PostgreSQL advisory locks to
+/// ensure only one instance performs schema migrations and seeding.
+/// </summary>
 public class DbInitializerService : IDbInitializer
 {
-    // Уникальный фиксированный ID блокировки миграций для данного приложения.
-    // Больше не зависит от строк подключения и гарантирует консистентность распределенного лока.
     private const int MigrationAdvisoryLockId = 19840609;
 
     private readonly AppDbContext _dbContext;
@@ -23,6 +25,9 @@ public class DbInitializerService : IDbInitializer
     private readonly ILogger<DbInitializerService> _logger;
     private readonly IConfiguration _configuration;
 
+    /// <summary>
+    /// Initializes a new instance with required dependencies.
+    /// </summary>
     public DbInitializerService(
         AppDbContext dbContext,
         RoleManager<IdentityRole<Guid>> roleManager,
@@ -39,6 +44,7 @@ public class DbInitializerService : IDbInitializer
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
     }
 
+    /// <inheritdoc/>
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         _ = await _dbContext.Database.ExecuteSqlRawAsync("CREATE SCHEMA IF NOT EXISTS public;", cancellationToken);
@@ -49,7 +55,7 @@ public class DbInitializerService : IDbInitializer
             await connection.OpenAsync(cancellationToken);
         }
 
-        // Блокирующий вызов. Поток засыпает на уровне БД, если другой под уже выполняет миграцию.
+        // Acquire an advisory lock to prevent concurrent migrations.
         await using (var lockCmd = new NpgsqlCommand($"SELECT pg_advisory_lock({MigrationAdvisoryLockId})", connection))
         {
             _logger.LogInformation("Acquiring database migration advisory lock ({LockId})...", MigrationAdvisoryLockId);
@@ -59,7 +65,6 @@ public class DbInitializerService : IDbInitializer
 
         try
         {
-            // Выполняем миграции. На этом этапе мы гарантированно единственные монопольные владельцы контекста схемы.
             await _dbContext.Database.MigrateAsync(cancellationToken);
             _logger.LogInformation("Pending migrations applied successfully.");
 
@@ -74,25 +79,23 @@ public class DbInitializerService : IDbInitializer
         }
         finally
         {
-            // Защита от Exception Masking: выполняем разблокировку только если соединение «живо»
             if (connection.State == ConnectionState.Open)
             {
                 try
                 {
-                    // Используем CancellationToken.None, чтобы гарантировать выполнение команды при отмене родительского потока
                     await using var unlockCmd = new NpgsqlCommand($"SELECT pg_advisory_unlock({MigrationAdvisoryLockId})", connection);
                     _ = await unlockCmd.ExecuteNonQueryAsync(CancellationToken.None);
                     _logger.LogInformation("Database migration advisory lock released successfully.");
                 }
                 catch (Exception unlockEx)
                 {
-                    // Логируем ошибку разблокировки, но не пробрасываем её вверх, чтобы не затереть оригинальное исключение из блока try
-                    _logger.LogError(unlockEx, "Failed to release database migration advisory lock explicitly. Postgres will release it upon connection closure.");
+                    _logger.LogError(unlockEx, "Failed to release database migration advisory lock explicitly.");
                 }
             }
         }
     }
 
+    /// <inheritdoc/>
     public async Task SeedAsync()
     {
         await SeedRolesAsync();

@@ -7,6 +7,13 @@ using Microsoft.Extensions.Logging;
 
 namespace EventTicketing.Infrastructure.Behaviors;
 
+/// <summary>
+/// Decorator for <see cref="INotificationHandler{TNotification}"/> that ensures
+/// each domain event (identified by <see cref="IHasMessageId.MessageId"/>) is
+/// processed exactly once per handler type. Uses the <see cref="InboxMessage"/>
+/// table for deduplication.
+/// </summary>
+/// <typeparam name="TNotification">The notification type.</typeparam>
 public sealed class InboxIdempotencyDecorator<TNotification> : INotificationHandler<TNotification>
     where TNotification : INotification
 {
@@ -15,6 +22,9 @@ public sealed class InboxIdempotencyDecorator<TNotification> : INotificationHand
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<InboxIdempotencyDecorator<TNotification>> _logger;
 
+    /// <summary>
+    /// Initializes the decorator with the inner handler, database context, and time provider.
+    /// </summary>
     public InboxIdempotencyDecorator(
         INotificationHandler<TNotification> inner,
         AppDbContext db,
@@ -27,11 +37,12 @@ public sealed class InboxIdempotencyDecorator<TNotification> : INotificationHand
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
+    /// <inheritdoc/>
     public async Task Handle(TNotification notification, CancellationToken ct)
     {
         if (notification is not IHasMessageId withId || withId.MessageId == Guid.Empty)
         {
-            // Прямой вызов или тестовые события без MessageId — пропускаем проверку
+            // Direct calls or test events without MessageId skip deduplication.
             await _inner.Handle(notification, ct);
             return;
         }
@@ -50,9 +61,8 @@ public sealed class InboxIdempotencyDecorator<TNotification> : INotificationHand
 
         await _inner.Handle(notification, ct);
 
-        // Регистрация в Change Tracker. Фактическая фиксация произойдёт атомарно
-        // в OutboxProcessorJob.ProcessSingleMessageWithIsolationAsync вместе с
-        // изменением статуса OutboxMessage в рамках одной транзакции.
+        // Registration is tracked by the change tracker and committed atomically
+        // with the outbox message status update inside OutboxProcessorJob.
         _db.Set<InboxMessage>().Add(new InboxMessage(withId.MessageId, handlerType, _timeProvider.GetUtcNow()));
     }
 }

@@ -6,12 +6,18 @@ using System.Text.Json;
 
 namespace EventTicketing.Infrastructure.Caching;
 
+/// <summary>
+/// Redis-backed implementation of <see cref="ICacheService"/>.
+/// </summary>
 public sealed class RedisCacheService : ICacheService
 {
     private readonly IDatabase _database;
     private readonly string _instanceName;
     private readonly JsonSerializerOptions _jsonOptions;
 
+    /// <summary>
+    /// Initializes a new instance with the Redis connection and configuration.
+    /// </summary>
     public RedisCacheService(
         IConnectionMultiplexer redisConnection,
         IOptions<RedisOptions> redisOptions,
@@ -28,6 +34,7 @@ public sealed class RedisCacheService : ICacheService
 
     private string Prefixed(string key) => _instanceName + key;
 
+    /// <inheritdoc/>
     public async Task<T?> GetAsync<T>(string key, CancellationToken ct = default)
     {
         string prefixedKey = Prefixed(key);
@@ -43,6 +50,7 @@ public sealed class RedisCacheService : ICacheService
         }
     }
 
+    /// <inheritdoc/>
     public async Task SetAsync<T>(string key, T value, TimeSpan? expiration = null, CancellationToken ct = default)
     {
         string prefixedKey = Prefixed(key);
@@ -58,6 +66,7 @@ public sealed class RedisCacheService : ICacheService
         }
     }
 
+    /// <inheritdoc/>
     public async Task RemoveAsync(string key, CancellationToken ct = default)
     {
         string prefixedKey = Prefixed(key);
@@ -72,6 +81,7 @@ public sealed class RedisCacheService : ICacheService
         }
     }
 
+    /// <inheritdoc/>
     public async Task AddToTagSetAsync(string tag, string cacheKey, CancellationToken ct = default)
     {
         string fullTag = Prefixed(tag);
@@ -95,10 +105,11 @@ public sealed class RedisCacheService : ICacheService
         }
     }
 
+    /// <inheritdoc/>
     public async Task InvalidateTagAsync(string tag, CancellationToken ct = default)
     {
         string fullTag = Prefixed(tag);
-        // TODO for high-load: Replace SMEMBERS with SSCAN cursor-based iteration to prevent Redis thread blocking.
+        // For high-load scenarios, replace SMEMBERS with SSCAN to avoid blocking the Redis thread.
         const string luaScript = @"
         local keys = redis.call('smembers', KEYS[1])
         for i = 1, #keys do
@@ -119,6 +130,7 @@ public sealed class RedisCacheService : ICacheService
         }
     }
 
+    /// <inheritdoc/>
     public async Task<long> IncrementAsync(string key, CancellationToken ct = default)
     {
         string fullKey = Prefixed(key);

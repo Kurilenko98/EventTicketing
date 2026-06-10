@@ -10,6 +10,10 @@ using System.Data;
 
 namespace EventTicketing.Infrastructure.BackgroundJobs;
 
+/// <summary>
+/// Processes pending outbox messages in batches, ensuring exactly-once delivery
+/// via inbox deduplication and atomic commits.
+/// </summary>
 public class OutboxProcessorJob
 {
     private const int BatchSize = 20;
@@ -19,6 +23,9 @@ public class OutboxProcessorJob
     private readonly ILogger<OutboxProcessorJob> _logger;
     private readonly IEventTypeRegistry _eventTypeRegistry;
 
+    /// <summary>
+    /// Initializes the job with the required dependencies.
+    /// </summary>
     public OutboxProcessorJob(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
@@ -31,6 +38,10 @@ public class OutboxProcessorJob
         _eventTypeRegistry = eventTypeRegistry;
     }
 
+    /// <summary>
+    /// Main processing loop. Recovers stale messages, then claims and processes
+    /// batches until no more pending messages remain.
+    /// </summary>
     public async Task ProcessAsync(CancellationToken ct = default)
     {
         await RecoverStaleMessagesAsync(ct);
@@ -58,7 +69,7 @@ public class OutboxProcessorJob
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         try
         {
-            // Статус Pending гарантирует, что RetryCount < MaxRetryCount согласно инварианту сущности OutboxMessage.
+            // Status Pending guarantees RetryCount < MaxRetryCount (enforced by OutboxMessage).
             var messages = await db.OutboxMessages
                 .FromSqlRaw(@"
                 SELECT * FROM public.""OutboxMessages""
@@ -109,7 +120,7 @@ public class OutboxProcessorJob
         {
             var domainEvent = _eventTypeRegistry.Deserialize(message.Type, message.Data);
 
-            // Если MessageId пустой — целостность данных нарушена, пропускаем сообщение
+            // Data integrity guard: events with empty MessageId cannot be deduplicated.
             if (domainEvent is IHasMessageId hasMsg && hasMsg.MessageId == Guid.Empty)
             {
                 _logger.LogCritical(
@@ -122,14 +133,13 @@ public class OutboxProcessorJob
                 return;
             }
 
-            // АРХИТЕКТУРНЫЙ ИНВАРИАНТ: mediator.Publish выполняется внутри открытой транзакции.
-            // Все InboxMessage, добавленные декоратором, и бизнес-сущности накапливаются в Change Tracker.
+            // Architectural invariant: mediator.Publish executes within the open transaction,
+            // so all InboxMessage additions and business entities are tracked together.
             await mediator.Publish(domainEvent, ct);
 
-            // Обновляем статус Outbox-сообщения
             message.MarkAsProcessed(_timeProvider.GetUtcNow());
 
-            // Единственная точка фиксации всех изменений в рамках транзакции.
+            // Single commit point for all changes within the transaction.
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
 
@@ -142,6 +152,7 @@ public class OutboxProcessorJob
             await MarkAsFailedIsolatedAsync(messageId, ex.ToString());
         }
     }
+
     private async Task MarkAsFailedIsolatedAsync(Guid messageId, string error)
     {
         try
