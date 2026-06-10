@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   postgres:
     image: postgres:15-alpine
@@ -12,6 +10,12 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Проверка готовности СУБД обрабатывать запросы
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     restart: unless-stopped
 
   redis:
@@ -22,6 +26,12 @@ services:
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes
+    # Проверка готовности Redis отвечать на PING
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
     restart: unless-stopped
 
   api:
@@ -42,9 +52,12 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - Logging__LogLevel__Microsoft.AspNetCore.Authentication=Debug
       - Logging__LogLevel__Microsoft.IdentityModel=Debug
+    # Теперь API ждет не просто старта, а полной готовности зависимостей
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

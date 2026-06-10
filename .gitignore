@@ -404,3 +404,6 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+generate_context.ps1
+project_context.txt
+run_tests.ps1

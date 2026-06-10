@@ -1,0 +1,54 @@
+name: CI Pipeline
+
+on:
+  push:
+    branches: [ "main", "master", "develop" ]
+  pull_request:
+    branches: [ "main", "master", "develop" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. Склонировать исходный код
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    # 2. Установить необходимую версию .NET SDK
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: '9.0.x'
+
+    # 3. Настройка кэширования NuGet-пакетов
+    - name: Cache NuGet packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.nuget/packages
+        key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/*.slnx', '**/*.sln') }}
+        restore-keys: |
+          ${{ runner.os }}-nuget-
+
+    # 4. Восстановление зависимостей
+    - name: Restore dependencies
+      run: dotnet restore
+
+    # 5. Компиляция всего решения в конфигурации Release
+    - name: Build solution
+      run: dotnet build --configuration Release --no-restore
+
+    # 6. Прогон Unit и Architecture тестов
+    - name: Run Unit & Architecture Tests
+      run: |
+        dotnet test tests/EventTicketing.Domain.UnitTests/EventTicketing.Domain.UnitTests.csproj --configuration Release --no-build --no-restore
+        dotnet test tests/EventTicketing.Application.UnitTests/EventTicketing.Application.UnitTests.csproj --configuration Release --no-build --no-restore
+        dotnet test tests/EventTicketing.ArchitectureTests/EventTicketing.ArchitectureTests.csproj --configuration Release --no-build --no-restore
+
+    # 7. Прогон Интеграционных тестов (Testcontainers самостоятельно поднимет Postgres/Redis)
+    - name: Run Integration Tests (Testcontainers)
+      run: dotnet test tests/EventTicketing.IntegrationTests/EventTicketing.IntegrationTests.csproj --configuration Release --no-build --no-restore --logger "console;verbosity=detailed"
+
+    # 8. Smoke-тест сборки Docker-образа
+    - name: Verify Docker Build
+      run: docker build -f Dockerfile -t event-ticketing-api:latest .
