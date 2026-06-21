@@ -9,7 +9,6 @@ using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi.Models;
 using Serilog;
-using System.Reflection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -86,7 +85,12 @@ builder.Services.AddCors(options =>
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new OpenApiInfo { Title = "Event Ticketing API", Version = "v1" });
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Event Ticketing API",
+        Version = "v1",
+        Description = "Промышленный API для системы бронирования билетов и управления событиями."
+    });
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -112,9 +116,17 @@ builder.Services.AddSwaggerGen(c =>
         }
     });
 
-    var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
-    var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
-    c.IncludeXmlComments(xmlPath);
+    var baseDirectory = AppContext.BaseDirectory;
+
+    var xmlFiles = Directory.GetFiles(baseDirectory, "EventTicketing.*.xml");
+
+    foreach (var xmlFile in xmlFiles)
+    {
+        if (File.Exists(xmlFile))
+        {
+            c.IncludeXmlComments(xmlFile);
+        }
+    }
 });
 
 // =========================================================================
