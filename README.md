@@ -1,6 +1,3 @@
----
-
-```markdown
 # Event Ticketing API
 
 Modern backend for an event ticketing system, built using Clean Architecture, CQRS, and modern .NET technologies.
